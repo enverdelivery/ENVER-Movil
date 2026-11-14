@@ -81,6 +81,7 @@ fun RegisterScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(EnverBackground)
+            .imePadding()
             .padding(20.dp)
     ) {
         Column(
@@ -192,16 +193,13 @@ fun RegisterScreen(
                             color = Color(0xFF1E293B)
                         )
                     }
-                    Text(
-                        text = "Como figura en tu credencial",
-                        fontSize = 10.sp,
-                        color = EnverTextMuted
-                    )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = fullName,
-                    onValueChange = { fullName = it },
+                    // Límite de interfaz: máximo 50 caracteres (requisito UI del registro;
+                    // pendiente de confirmación contractual del backend).
+                    onValueChange = { if (it.length <= 50) fullName = it },
                     placeholder = { Text("ej. Mateo Alarcón", color = Color(0xFF94A3B8), fontSize = 13.sp) },
                     leadingIcon = {
                         Icon(
@@ -213,6 +211,9 @@ fun RegisterScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFF0F172A),
+                        unfocusedTextColor = Color(0xFF0F172A),
+                        cursorColor = EnverGreen,
                         focusedContainerColor = EnverInputBg,
                         unfocusedContainerColor = EnverInputBg,
                         focusedBorderColor = Color.Transparent,
@@ -244,30 +245,17 @@ fun RegisterScreen(
                             color = Color(0xFF1E293B)
                         )
                     }
-                    // Badge de validación
-                    Surface(
-                        color = EnverBadgeBg,
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(text = "✔", fontSize = 9.sp, color = EnverDarkGreen)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Se validará matrícula",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = EnverDarkGreen
-                            )
-                        }
-                    }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = email,
-                    onValueChange = { email = it },
+                    // Límite de interfaz: el PREFIJO (parte antes de @) máximo 20
+                    // caracteres; lo que va después de @ no se restringe. Ej.
+                    // "usuario123@uttt.edu.mx" (10 antes de @) es válido.
+                    onValueChange = {
+                        val arroba = it.indexOf('@')
+                        if (arroba == -1 || arroba <= 20) email = it
+                    },
                     placeholder = { Text("ej. mateo.alarcon@campus.edu", color = Color(0xFF94A3B8), fontSize = 13.sp) },
                     leadingIcon = {
                         Icon(
@@ -285,12 +273,6 @@ fun RegisterScreen(
                         unfocusedBorderColor = Color.Transparent
                     ),
                     modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "🔒 Te enviaremos un pin rápido de activación universitaria.",
-                    fontSize = 10.sp,
-                    color = EnverTextMuted
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -378,7 +360,9 @@ fun RegisterScreen(
 
                     OutlinedTextField(
                         value = phone,
-                        onValueChange = { phone = it },
+                        // Límite de interfaz: exactamente 10 dígitos numéricos;
+                        // se descartan letras/símbolos y se corta al llegar a 10.
+                        onValueChange = { phone = it.filter { c -> c.isDigit() }.take(10) },
                         placeholder = { Text("55 1234 5678", color = Color(0xFF94A3B8), fontSize = 13.sp) },
                         leadingIcon = {
                             Icon(
@@ -443,6 +427,9 @@ fun RegisterScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFF0F172A),
+                        unfocusedTextColor = Color(0xFF0F172A),
+                        cursorColor = EnverGreen,
                         focusedContainerColor = EnverInputBg,
                         unfocusedContainerColor = EnverInputBg,
                         focusedBorderColor = Color.Transparent,
@@ -546,7 +533,7 @@ fun RegisterScreen(
                             !ValidacionEntrada.esEmailValido(email) ->
                                 "Escribe un correo electrónico válido."
                             !ValidacionEntrada.esTelefonoValido(phone) ->
-                                "Escribe un teléfono móvil válido (8 a 15 dígitos)."
+                                "Escribe un teléfono de 10 dígitos."
                             !ValidacionEntrada.noVacio(password) ->
                                 "Escribe una contraseña."
                             !termsAccepted ->

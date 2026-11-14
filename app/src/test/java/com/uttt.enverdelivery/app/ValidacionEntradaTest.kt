@@ -23,7 +23,7 @@ class ValidacionEntradaTest {
         assertFalse(ValidacionEntrada.esEmailValido("   "))
     }
 
-    // --- Teléfono (regla provisional 8-15 dígitos) ---
+    // --- Teléfono (regla de interfaz vigente: exactamente 10 dígitos) ---
     @Test
     fun telefono_valido_acepta_10_digitos_con_separadores() {
         assertTrue(ValidacionEntrada.esTelefonoValido("5512345678"))
@@ -33,6 +33,7 @@ class ValidacionEntradaTest {
     @Test
     fun telefono_invalido_rechaza_largos_y_letras() {
         assertFalse(ValidacionEntrada.esTelefonoValido("1234567"))
+        assertFalse(ValidacionEntrada.esTelefonoValido("123456789"))
         assertFalse(ValidacionEntrada.esTelefonoValido("1234567890123456"))
         assertFalse(ValidacionEntrada.esTelefonoValido("55abc123"))
         assertFalse(ValidacionEntrada.esTelefonoValido(""))

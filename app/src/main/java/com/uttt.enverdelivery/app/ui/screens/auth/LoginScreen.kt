@@ -2,6 +2,8 @@ package com.uttt.enverdelivery.app.ui.screens.auth
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,11 +54,13 @@ fun LoginScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(EnverBackground)
+            .imePadding()
             .padding(24.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
@@ -267,6 +271,17 @@ fun LoginScreen(
                                 else -> ""
                             }
                             if (mensajeEstado.isEmpty()) {
+                                // Acceso de PRUEBA exclusivo de desarrollo (variante
+                                // debug; en release el stub devuelve false y no existe
+                                // bypass). Es una llave local para explorar la app,
+                                // NO una autenticación real contra el backend.
+                                if (com.uttt.enverdelivery.app.data.AccesoPruebaDebug.validar(
+                                        email.trim(), password
+                                    )
+                                ) {
+                                    mensajeEstado = ""
+                                    onLoginClick(email.trim(), password)
+                                } else {
                                 // Envío único por pulsación: se evalúa el estado actual;
                                 // cuando exista contrato se añadirá el bloqueo por
                                 // solicitud en curso con la llamada real.
@@ -280,6 +295,7 @@ fun LoginScreen(
                                         mensajeEstado = ""
                                         onLoginClick(email.trim(), password)
                                     }
+                                }
                                 }
                             }
                         },

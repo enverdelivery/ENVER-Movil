@@ -5,15 +5,16 @@ package com.uttt.enverdelivery.app.ui.screens.auth
 // aquí no se imponen restricciones de dominio inventadas.
 object ValidacionEntrada {
     private val emailRegex = Regex("^[A-Za-z0-9+._-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
-    private val telefonoRegex = Regex("^[0-9]{8,15}$")
+    private val telefonoRegex = Regex("^[0-9]{10}$")
 
     fun noVacio(valor: String): Boolean = valor.isNotBlank()
 
     fun esEmailValido(email: String): Boolean =
         email.isNotBlank() && emailRegex.matches(email.trim())
 
-    // 8-15 dígitos (posibles espacios/guiones intermedios ignorados); regla
-    // provisional: se ajustará a la política del backend cuando exista.
+    // Exactamente 10 dígitos (espacios/guiones intermedios ignorados). Regla de
+    // INTERFAZ vigente (sustituye la provisional de 8-15); pendiente de
+    // confirmación contractual del backend, que podrá ajustarla.
     fun esTelefonoValido(telefono: String): Boolean {
         val limpio = telefono.trim().replace(Regex("[\\s-]"), "")
         return telefonoRegex.matches(limpio)
