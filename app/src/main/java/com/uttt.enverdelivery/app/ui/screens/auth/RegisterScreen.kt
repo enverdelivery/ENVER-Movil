@@ -267,6 +267,9 @@ fun RegisterScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFF0F172A),
+                        unfocusedTextColor = Color(0xFF0F172A),
+                        cursorColor = EnverGreen,
                         focusedContainerColor = EnverInputBg,
                         unfocusedContainerColor = EnverInputBg,
                         focusedBorderColor = Color.Transparent,

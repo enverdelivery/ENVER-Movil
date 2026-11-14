@@ -25,15 +25,24 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,10 +54,13 @@ import com.uttt.enverdelivery.app.ui.theme.EnverCardBg
 import com.uttt.enverdelivery.app.ui.theme.EnverDarkGreen
 import com.uttt.enverdelivery.app.ui.theme.EnverGreen
 import com.uttt.enverdelivery.app.ui.theme.EnverTextMuted
+import java.util.Calendar
+import java.util.Locale
 
 // PASO 3 DE 4: ¿Para cuándo lo necesitas?
 // Mismo estilo/arquitectura que los pasos 1 y 2: encabezado global (MainScaffold),
 // indicador de progreso reutilizable, regreso al Paso 2 y estado compartido.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateOrderStep3Content(
     uiState: CreateOrderUiState,
@@ -57,6 +69,9 @@ fun CreateOrderStep3Content(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
+    // Hora exacta para "Hoy más tarde": obligatoria en esa modalidad, futura y
+    // conservada en el estado del flujo mientras el formulario siga activo.
+    var mostrarSelectorHora by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -195,12 +210,80 @@ fun CreateOrderStep3Content(
             )
         }
 
+        // --- CONTROL DE HORA para "Hoy más tarde" (obligatoria, 24 h HH:mm) ---
+        if (uiState.deliveryTime == "Hoy más tarde") {
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                color = EnverBadgeBg,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { mostrarSelectorHora = true }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        tint = EnverDarkGreen,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = uiState.horaHoyMasTarde?.let { "| Entrega a las $it |" }
+                            ?: "Definir la hora de entrega (obligatoria)",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F172A)
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(
+                        text = "Elegir",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EnverDarkGreen
+                    )
+                }
+            }
+            val horaGuardada = uiState.horaHoyMasTarde
+            val calAviso = Calendar.getInstance()
+            val avisoHora = when {
+                horaGuardada == null -> "Selecciona la hora de entrega para continuar."
+                !ValidacionHora.esFutura(
+                    horaGuardada,
+                    calAviso.get(Calendar.HOUR_OF_DAY),
+                    calAviso.get(Calendar.MINUTE)
+                ) -> "La hora seleccionada ya pasó; elige otra."
+                else -> null
+            }
+            if (avisoHora != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = avisoHora,
+                    fontSize = 11.sp,
+                    color = Color(0xFFDC2626)
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
 
         // --- BOTÓN CONTINUAR CON LA CONFIRMACIÓN ---
+        // Gate: con "Hoy más tarde" exige hora válida y futura antes de avanzar.
+        val hoyMasTarde = uiState.deliveryTime == "Hoy más tarde"
+        val calGate = Calendar.getInstance()
+        val horaOk = !hoyMasTarde ||
+            (uiState.horaHoyMasTarde != null &&
+                ValidacionHora.esFutura(
+                    uiState.horaHoyMasTarde!!,
+                    calGate.get(Calendar.HOUR_OF_DAY),
+                    calGate.get(Calendar.MINUTE)
+                ))
         Button(
             onClick = onContinueClick,
-            enabled = uiState.deliveryTime != null,
+            enabled = uiState.deliveryTime != null && horaOk,
             shape = RoundedCornerShape(25.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = EnverGreen,
@@ -248,6 +331,17 @@ fun CreateOrderStep3Content(
 
         Spacer(modifier = Modifier.height(20.dp))
     }
+
+    if (mostrarSelectorHora) {
+        SelectorHoraDialog(
+            horaGuardada = uiState.horaHoyMasTarde,
+            onHoraConfirmada = { hora ->
+                uiState.horaHoyMasTarde = hora
+                mostrarSelectorHora = false
+            },
+            onDescartar = { mostrarSelectorHora = false }
+        )
+    }
 }
 
 // Opción de tiempo de entrega del Paso 3
@@ -256,3 +350,66 @@ data class TimeOption(
     val title: String,
     val description: String
 )
+
+// Selector nativo de hora (Material3, formato 24 h). Guarda "HH:mm" sólo si la
+// hora es posterior a la hora local del dispositivo; si no, mantiene el
+// diálogo abierto con el mensaje y permite corregir.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectorHoraDialog(
+    horaGuardada: String?,
+    onHoraConfirmada: (String) -> Unit,
+    onDescartar: () -> Unit
+) {
+    val estadoHora = remember {
+        val partes = horaGuardada?.split(":")
+        if (partes != null && partes.size == 2) {
+            TimePickerState(initialHour = partes[0].toInt(), initialMinute = partes[1].toInt(), is24Hour = true)
+        } else {
+            val ahora = Calendar.getInstance()
+            TimePickerState(
+                initialHour = ahora.get(Calendar.HOUR_OF_DAY),
+                initialMinute = ahora.get(Calendar.MINUTE),
+                is24Hour = true
+            )
+        }
+    }
+    var errorDialogo by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDescartar,
+        title = { Text(text = "Hora de entrega", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                TimePicker(state = estadoHora)
+                if (errorDialogo.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = errorDialogo,
+                        fontSize = 11.sp,
+                        color = Color(0xFFDC2626)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val hora = String.format(Locale.US, "%02d:%02d", estadoHora.hour, estadoHora.minute)
+                val cal = Calendar.getInstance()
+                if (ValidacionHora.esFutura(
+                        hora,
+                        cal.get(Calendar.HOUR_OF_DAY),
+                        cal.get(Calendar.MINUTE)
+                    )
+                ) {
+                    onHoraConfirmada(hora)
+                } else {
+                    errorDialogo = "La hora debe ser posterior a la hora actual."
+                }
+            }) { Text(text = "Aceptar", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDescartar) { Text(text = "Cancelar") }
+        }
+    )
+}

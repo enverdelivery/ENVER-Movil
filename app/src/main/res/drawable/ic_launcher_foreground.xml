@@ -3,14 +3,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Foreground del icono adaptativo: arte del logo oficial (cuadro verde + rayo),
-         escalado a la zona segura del icono adaptativo (215dp del arte -> ~66dp).
-         s = 66/215 = 0.30698; traslada el centro del arte (147.5, 141.5) a (54, 54). -->
+    <!-- Foreground del icono adaptativo: arte del logo oficial (cuadro verde + rayo).
+         Escala ampliada ~5% respecto a la zona segura mínima (0.30698 -> 0.32233)
+         para reducir el borde claro visible; centrado (centro del arte 147.5,141.5 -> 54,54).
+         El rayo queda dentro de la zona segura; en máscaras circulares las esquinas
+         del cuadro pueden recortarse levemente (geometría inherente, no del arte). -->
     <group
-        android:scaleX="0.30698"
-        android:scaleY="0.30698"
-        android:translateX="8.72"
-        android:translateY="10.56">
+        android:scaleX="0.32233"
+        android:scaleY="0.32233"
+        android:translateX="6.46"
+        android:translateY="8.39">
         <path
             android:pathData="M90,34L205,34A50,50 0,0 1,255 84L255,199A50,50 0,0 1,205 249L90,249A50,50 0,0 1,40 199L40,84A50,50 0,0 1,90 34z"
             android:fillColor="#10B981"/>

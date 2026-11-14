@@ -23,6 +23,14 @@
 ## 4. Criterios de aceptación
 - `assembleDebug`/`testDebugUnitTest`/`lintDebug` exit 0; `assembleRelease` exit 0 (stub release compila); BuildConfig debug con 2 campos DEV_TEST y release con 0; 0 credenciales en el diff versionado; icono/encabezado/teclado verificados en build e instalación (interacciones visuales quedan como pruebas manuales del propietario).
 
+## 5. Segundo bloque (2026-11-11, misma rama): tarifa, salón opcional, hora "Hoy más tarde", correo oscuro, icono +5%
+- **Icono launcher +5%**: escala del adaptativo 0.30698 → 0.32233 (centro intacto 54,54). Causa del borde claro: margen geométrico entre el cuadro del arte y la máscara, no error del arte. En máscaras circulares las esquinas del cuadro pueden recortarse levemente (inherente a iconos redondos).
+- **Correo del Registro**: el campo nunca recibió `focusedTextColor/unfocusedTextColor` en el bloque 1 (error introducido y corregido aquí); ahora igual que los otros 3 (`0xFF0F172A`, cursor `EnverGreen`).
+- **Tarifa**: `ValidacionTarifa` (NUEVO, puro + 8 tests): entrada filtrada a dígitos/un punto (≤5 enteros, ≤2 decimales, sin negativos/letras) y validación de rango 0 < importe ≤ 99999.99 con regex estricta; `CreateOrderFlowScreen` delega en ella. Truncamiento por caracteres (nunca reescribe el importe). NOTA: el formato `0` es válido como formato pero sigue rechazado por la regla de negocio preexistente "mayor a $0.00" (cambiarlo requeriría decisión aparte).
+- **Paso 2/4**: eliminado el fallback `?: first().title` que preseleccionaba el salón; ahora es selección opcional con toggle (marcar/desmarcar), visual por borde + CheckCircle.
+- **Paso 3/4 "Hoy más tarde"**: campo `horaHoyMasTarde` ("HH:mm") en `CreateOrderUiState` (sobrevive al navegaje entre pasos); chip con hora actual y selector nativo Material3 (`TimePicker`, 24 h) en `AlertDialog`; guardado sólo si es futura (hora local del dispositivo vía `Calendar`, API-compatible con minSdk 24 — `java.time` requeriría API 26/desugaring); gate del botón Continuar (enabled sólo con hora válida y futura); otras modalidades sin cambio.
+- Verificación: `assembleDebug`/`testDebugUnitTest` (21/21)/`lintDebug`/`assembleRelease` exit 0; 2 iteraciones de corrección de tests (expectativas) y 1 de lint (java.time → Calendar).
+
 ## Aprobación
 | Campo | Valor |
 |---|---|

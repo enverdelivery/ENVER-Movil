@@ -93,6 +93,9 @@ class CreateOrderUiState {
 
     // Paso 3: tiempo de entrega deseado
     var deliveryTime by mutableStateOf<String?>(null)
+
+    // Paso 3: hora exacta para "Hoy más tarde" ("HH:mm", 24 h; local al flujo).
+    var horaHoyMasTarde by mutableStateOf<String?>(null)
 }
 
 private const val TOTAL_STEPS = 4
@@ -628,33 +631,12 @@ private fun decodeSampledBitmap(file: File): Bitmap? {
     return BitmapFactory.decodeFile(file.absolutePath, options)
 }
 
-// Sanitización de la tarifa: solo dígitos + un punto decimal (máx 2 decimales),
-// sin negativos ni caracteres arbitrarios.
-private fun sanitizeTarifa(raw: String): String {
-    val cleaned = StringBuilder()
-    var decimalStarted = false
-    var decimalCount = 0
-    for (c in raw) {
-        when {
-            c.isDigit() -> {
-                if (!decimalStarted || decimalCount < 2) {
-                    cleaned.append(c)
-                    if (decimalStarted) decimalCount++
-                }
-            }
-            c == '.' && !decimalStarted && cleaned.isNotEmpty() -> {
-                decimalStarted = true
-                cleaned.append('.')
-            }
-        }
-    }
-    return cleaned.toString()
-}
+// Delegación a ValidacionTarifa (lógica pura testeada en unitarios):
+// entrada sanitizada (máx 5 enteros / 2 decimales / sin negativos ni letras)
+// y validación de formato + rango (0 < importe <= 99999.99).
+private fun sanitizeTarifa(raw: String): String = ValidacionTarifa.sanitize(raw)
 
-private fun isValidTarifa(value: String): Boolean {
-    val amount = value.toDoubleOrNull() ?: return false
-    return amount > 0.0
-}
+private fun isValidTarifa(value: String): Boolean = ValidacionTarifa.esValida(value)
 
 @Composable
 private fun createOrderInputColors(isError: Boolean) = OutlinedTextFieldDefaults.colors(

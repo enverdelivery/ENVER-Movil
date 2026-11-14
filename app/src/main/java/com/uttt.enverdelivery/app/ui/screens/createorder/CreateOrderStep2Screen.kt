@@ -546,7 +546,9 @@ fun CreateOrderStep2Content(
                 subtitle = "Piso 3 · Facultad de Ingeniería"
             )
         )
-        val activeHabitual = uiState.selectedHabitualPlace ?: habitualPlaces.first().title
+        // Selección OPCIONAL: nada queda preseleccionado; el usuario decide
+        // marcar/desmarcar cada lugar habitual (toggle por tarjeta).
+        val activeHabitual = uiState.selectedHabitualPlace
 
         habitualPlaces.forEach { place ->
             val isSelected = place.title == activeHabitual
@@ -561,7 +563,10 @@ fun CreateOrderStep2Content(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { uiState.selectedHabitualPlace = place.title }
+                    .clickable {
+                        uiState.selectedHabitualPlace =
+                            if (uiState.selectedHabitualPlace == place.title) null else place.title
+                    }
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
