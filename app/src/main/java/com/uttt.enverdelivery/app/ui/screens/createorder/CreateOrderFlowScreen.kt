@@ -14,7 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -126,10 +125,10 @@ fun CreateOrderFlowScreen(
             onContinueClick = { currentStep = 4 },
             modifier = modifier
         )
-        4 -> CreateOrderStepPlaceholder(
-            stepNumber = 4,
-            nextStepNumber = null,
+        4 -> CreateOrderStep4Content(
+            uiState = uiState,
             onBackClick = { currentStep = 3 },
+            onEditClick = { currentStep = 1 },
             modifier = modifier
         )
     }
@@ -621,7 +620,7 @@ private fun launchTakePicture(
     launcher.launch(FileProvider.getUriForFile(context, "com.uttt.enverdelivery.app.fileprovider", file))
 }
 
-private fun decodeSampledBitmap(file: File): Bitmap? {
+internal fun decodeSampledBitmap(file: File): Bitmap? {
     if (!file.exists()) return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
@@ -694,67 +693,4 @@ fun StepProgressBar(currentStep: Int, modifier: Modifier = Modifier) {
     }
 }
 
-// --- PASOS 2 A 4: PLACEHOLDERS CONECTADOS AL FLUJO (diseño pendiente de referencia) ---
-@Composable
-private fun CreateOrderStepPlaceholder(
-    stepNumber: Int,
-    nextStepNumber: Int?,
-    onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp)
-    ) {
-        TextButton(onClick = onBackClick, contentPadding = PaddingValues(0.dp)) {
-            Text("← Regresar", fontSize = 12.sp, color = EnverDarkGreen)
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        OrderStepProgressHeader(currentStep = stepNumber)
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 120.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "Paso $stepNumber en construcción",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF0F172A)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "El diseño de este paso se integrará al entregar el código de referencia. Tus datos del paso anterior se conservan.",
-                fontSize = 12.sp,
-                color = EnverTextMuted,
-                textAlign = TextAlign.Center
-            )
-            if (nextStepNumber != null) {
-                Spacer(modifier = Modifier.height(20.dp))
-                Button(
-                    onClick = {},
-                    enabled = false,
-                    shape = RoundedCornerShape(25.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = EnverGreen,
-                        disabledContainerColor = EnverTextMuted.copy(alpha = 0.3f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                ) {
-                    Text(
-                        text = "Continuar",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            }
-        }
-    }
-}
+// --- PASO 4: implementado en CreateOrderStep4Screen.kt (los 4 pasos tienen pantalla real) ---
