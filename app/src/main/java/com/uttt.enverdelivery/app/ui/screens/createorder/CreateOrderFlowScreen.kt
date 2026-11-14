@@ -326,7 +326,7 @@ fun CreateOrderStep1Content(
             },
             isError = tarifaError,
             supportingText = {
-                if (tarifaError) Text("Ingresa una tarifa válida mayor a $0.00", color = Color(0xFFDC2626), fontSize = 10.sp)
+                if (tarifaError) Text(mensajeErrorTarifa(uiState.tarifa), color = Color(0xFFDC2626), fontSize = 10.sp)
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
@@ -637,6 +637,14 @@ private fun decodeSampledBitmap(file: File): Bitmap? {
 private fun sanitizeTarifa(raw: String): String = ValidacionTarifa.sanitize(raw)
 
 private fun isValidTarifa(value: String): Boolean = ValidacionTarifa.esValida(value)
+
+// Mensaje específico cuando el importe es cero (decisión: la tarifa debe ser
+// estrictamente mayor que $0.00); el resto de formatos inválidos usa el mensaje general.
+private fun mensajeErrorTarifa(tarifa: String): String {
+    val valor = tarifa.toDoubleOrNull()
+    return if (valor != null && valor <= 0.0) "La tarifa debe ser mayor que $0.00"
+    else "Ingresa una tarifa válida mayor a $0.00"
+}
 
 @Composable
 private fun createOrderInputColors(isError: Boolean) = OutlinedTextFieldDefaults.colors(

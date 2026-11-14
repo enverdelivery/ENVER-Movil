@@ -78,6 +78,8 @@ class ValidacionTarifaTest {
         assertFalse(ValidacionTarifa.esValida("12.345"))
         assertFalse(ValidacionTarifa.esValida("-5"))
         assertFalse(ValidacionTarifa.esValida("0"))
+        assertFalse(ValidacionTarifa.esValida("0.0"))
+        assertFalse(ValidacionTarifa.esValida("0.00"))
         assertFalse(ValidacionTarifa.esValida(""))
         assertFalse(ValidacionTarifa.esValida("abc"))
         assertFalse(ValidacionTarifa.esValida("12a"))
