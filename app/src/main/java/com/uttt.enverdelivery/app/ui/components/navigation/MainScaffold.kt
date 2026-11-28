@@ -41,6 +41,7 @@ fun MainScaffold(
     onArticleClick: (String) -> Unit = {},
     seccionSolicitada: MainSection? = null,
     onSeccionConsumida: () -> Unit = {},
+    onCerrarSesion: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedSection by remember { mutableStateOf(MainSection.INICIO) }
@@ -92,7 +93,10 @@ fun MainScaffold(
                         modifier = Modifier.fillMaxSize()
                     )
                     MainSection.PEDIDOS -> PedidosScreen(modifier = Modifier.fillMaxSize())
-                    MainSection.PERFIL -> PerfilScreen(modifier = Modifier.fillMaxSize())
+                    MainSection.PERFIL -> PerfilScreen(
+                        modifier = Modifier.fillMaxSize(),
+                        onCerrarSesion = onCerrarSesion
+                    )
                 }
             }
         }

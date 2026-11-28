@@ -39,4 +39,13 @@ class NavigationActions(private val navController: NavHostController) {
     fun returnFromDetail() {
         navController.popBackStack()
     }
+
+    // Cierre de sesión: elimina Home de la pila (no debe quedar un Home
+    // alcanzable sin sesión) y deja Login como destino vivo.
+    fun cerrarSesionIrALogin() {
+        navController.navigate(NavRoutes.LOGIN) {
+            popUpTo(NavRoutes.HOME) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
 }

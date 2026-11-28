@@ -58,7 +58,9 @@ fun AppNavHost(
         }
         composable(NavRoutes.REGISTER_SUCCESS) {
             WelcomeSuccessScreen(
-                onGoHomeClick = navigationActions::navigateToHome
+                // Registro completado: SÓLO puede pasar por el login (no hay
+                // sesión todavía; ir a Home sería un bypass de autenticación).
+                onIniciarSesionClick = navigationActions::navigateToLogin
             )
         }
         composable(NavRoutes.HOME) {
@@ -66,7 +68,8 @@ fun AppNavHost(
             MainScaffold(
                 onArticleClick = navigationActions::navigateToArticleDetail,
                 seccionSolicitada = if (seccionPedidosPendiente) MainSection.PEDIDOS else null,
-                onSeccionConsumida = { seccionPedidosPendiente = false }
+                onSeccionConsumida = { seccionPedidosPendiente = false },
+                onCerrarSesion = navigationActions::cerrarSesionIrALogin
             )
         }
         composable(NavRoutes.ARTICLE_DETAIL) { backStackEntry ->

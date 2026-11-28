@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uttt.enverdelivery.app.R
+import com.uttt.enverdelivery.app.ui.screens.usuario.ValoresPerfil
 import com.uttt.enverdelivery.app.ui.theme.EnverTextMuted
 
 // Encabezado global de ENVER (única instancia, mostrada por la estructura compartida
@@ -65,7 +66,7 @@ fun EnverGlobalHeader(modifier: Modifier = Modifier) {
                 )
                 Spacer(modifier = Modifier.width(2.dp))
                 Text(
-                    text = "Campus Central - Monterrey",
+                    text = ValoresPerfil.CAMPUS,
                     fontSize = 11.sp,
                     color = EnverTextMuted
                 )
