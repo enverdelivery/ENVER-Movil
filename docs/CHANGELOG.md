@@ -1,5 +1,164 @@
 # ENVER — Changelog
 
+## Auditoría funcional de Inicio/Perfil/Pedidos y cierre del punto 1 (2026-11-25)
+
+Rama `feat/auth-api-integration` (sin commit/push — requieren autorización humana). Objetivo: auditar el funcionamiento real de Inicio y Perfil, retirar opciones que aparentaban funciones no implementadas y alinear textos con el contrato real, sin inventar datos ni funciones.
+
+### Cambios
+- `ui/screens/perfil/PerfilScreen.kt`: «Modo Solicitante» era un `Button` con `onClick = {}` → etiqueta estática (mismos colores/forma); «Perfil de Repartidor ¡Activo!» → «Próximamente»; teléfono «+52 (81) 1982-4411» y CLABE «Spin by Oxxo (••••9012)» → «Sin teléfono registrado» / «Sin método de pago registrado» con aviso «Próximamente» (el backend no expone esos datos); «Ver todas» → «Aún sin entregas»; badge «0 Activas» → «Próximamente»; importaciones sin uso eliminadas.
+- `ui/screens/usuario/UsuarioUi.kt`: nuevas constantes `TELEFONO_NO_DISPONIBLE`, `PAGO_NO_DISPONIBLE`, `PROXIMAMENTE`, `ENTREGAS_VACIO` (estados vacíos honestos, sin cifras inventadas).
+- `ui/screens/onboarding/WelcomeSuccessScreen.kt`: se retiró la promesa de activar el rol de Repartidor desde el perfil; ahora indica que se habilitará en una próxima actualización.
+- `ui/screens/pedidos/PedidosScreen.kt`: el buscador filtraba solo producto/costo; ahora también aula (facultad) y repartidor (solicitante), coherente con su placeholder.
+- Se conservan los datos de demostración del catálogo aprobados en FT-02 (solicitante/valoración solo visibles en el detalle del artículo).
+
+### Decisiones de producto / deuda (documentadas, no modificadas)
+- La app inicia siempre en Bienvenida/Login: no hay restauración de sesión al reabrir (el token persiste, pero se exige login). Sin endpoint de perfil, una cuenta ya existente en un dispositivo sin registro previo muestra placeholders neutros.
+- Sin guardia de UI para token expirado porque aún no se consumen endpoints autenticados.
+- Insignia «Resuelve Rápido»: ambigua; el producto debe definir si es real o informativa.
+- `specs/FT-05-perfil/spec.md` describe un perfil sin botones: es histórica y no refleja la implementación actual.
+
+### Verificación (evidencia real)
+- `:app:testDebugUnitTest` → **75/75, 0 fallos** (nuevos: `UsuarioUiTest.datos_sin_backend_muestran_estado_vacio_honesto`, `SessionManagerTest.login_con_el_mismo_correo_en_mayusculas_conserva_identidad`, `SessionManagerTest.sesion_e_identidad_sobreviven_a_un_nuevo_gestor_tras_reinicio`).
+- `:app:compileDebugKotlin` → BUILD SUCCESSFUL; `:app:assembleDebug` → BUILD SUCCESSFUL; `:app:lintDebug` → BUILD SUCCESSFUL, 0 errores / 28 warnings + 1 hint.
+- Pruebas en dispositivo NO ejecutadas: `adb devices -l` sin dispositivos (bloqueado).
+
+---
+
+## Auditoría global de datos ficticios y consistencia de identidad (2026-11-20)
+
+Rama `feat/auth-api-integration` (sin commit/push — requieren autorización humana). Objetivo: eliminar datos ficticios presentados como información real del usuario y garantizar consistencia de campus, dominio y nivel en toda la app.
+
+### Origen real de los datos de identidad
+- El JWT de login solo trae `sub/jti/iss/aud/iat/exp` (verificado en `JwtTokenIssuer.cs` del backend): sin claims de nombre/correo. El registro devuelve `id`, `fullName` y `email`; esos metadatos (sin contraseña) se guardan CIFRADOS con Android Keystore tras el 201 y se leen para saludo/perfil. Si no hay identidad fiable, se muestran placeholders neutros («¡Hola!», «Tu Nombre», «Correo no disponible») — nunca datos inventados.
+- Cambio de cuenta: al iniciar sesión con un correo distinto al de la identidad guardada, ésta se descarta antes de abrir la sesión (nunca se muestran datos del usuario anterior).
+
+### Cambios
+- `ui/components/common/EnverGlobalHeader.kt`: campus "Campus Central - Monterrey" → "Campus Central Tula-Tepeji" (usando `ValoresPerfil.CAMPUS`, único en todas las pantallas).
+- `ui/screens/onboarding/WelcomeSuccessScreen.kt`: "Campus Asignado: Central UTTT" → "Campus Central Tula-Tepeji"; iniciales y nombre reales del registro (antes "MA" / "Mateo Alarcón").
+- `ui/screens/home/HomeScreen.kt`: banner de verificación "@tec.mx o credencial oficial." → "@uttt.edu.mx o credencial oficial." (dominio institucional corregido).
+- `ui/screens/perfil/PerfilScreen.kt`: insignia "Semana Parciales" con "5 rescates de calculadoras y cargador" → "Sin rescates registrados en esta semana" (eliminado contador ficticio que contradecía rescates: 0).
+- `ui/screens/usuario/UsuarioUi.kt` (ya existente): `ValoresPerfil` centraliza `CAMPUS = "Campus Central Tula-Tepeji"`, `COMUNIDAD_POR_DEFECTO = "@uttt.edu.mx"`, `NIVEL = "Nivel 1 · Rescatista"` y estadísticas en cero.
+
+### Datos ficticios retirados en esta tarea
+"Campus Central - Monterrey" (header global), "Central UTTT" (WelcomeSuccess), "@tec.mx" (banner Home), "5 rescates de calculadoras y cargador" (insignia Perfil).
+
+### Estados ficticios documentados como deuda (no aprobados para modificar)
+Teléfono "+52 (81) 1982-4411", CLABE "Spin by Oxxo (••••9012)", insignias de mérito, "Modo Solicitante" y "Perfil de Repartidor ¡Activo!" en `PerfilScreen` son datos ficticios no enumerados en el alcance; requieren decisión del propietario antes de tocarlos (AGENTS §2: no expandir alcance).
+
+### Investigación: desaparición del nombre del usuario
+No se encontró ningún bug que haga desaparecer el nombre. El flujo de identidad implementado en la tarea 4 es correcto: registro guarda `fullName`/`email` cifrados; `guardarSesionDeLogin` conserva la identidad si el correo del login coincide y la descarta si es otra cuenta; la expiración del token (900 s) borra solo el token, no la identidad; el cierre de sesión borra todo. Sin registro previo en el dispositivo, `identidad()` devuelve null y se muestra el saludo genérico «¡Hola!» por diseño (no existe endpoint de perfil para recuperar el nombre de una cuenta ya existente).
+
+### Verificación (evidencia real)
+- `:app:testDebugUnitTest` → **72/72, 0 fallos** (27 `AuthApiIntegrationTest`, 13 `SessionManagerTest`, 8 `UsuarioUiTest`, 11 `ValidacionEntradaTest`, 8 `ValidacionTarifaTest`, 4 `ValidacionHoraTest`, 1 `ExampleUnitTest`).
+- `:app:compileDebugKotlin` → BUILD SUCCESSFUL; `:app:assembleDebug` → BUILD SUCCESSFUL; `:app:lintDebug` → BUILD SUCCESSFUL, 0 errores / 28 warnings.
+- Invariantes de seguridad: `AccesoPruebaDebug`=0, `DEV_TEST` en `local.properties`=0, permiso `INTERNET`=1.
+
+---
+
+## Limpieza de datos de demostración y personalización por identidad en Inicio/Perfil/Pedidos (2026-11-20)
+
+Rama `feat/auth-api-integration` (sin commit/push — requieren autorización humana). Objetivo: eliminar datos ficticios presentados como información real del usuario y preparar Inicio y Perfil para la identidad del usuario autenticado.
+
+### Origen real de los datos de identidad
+- El JWT de login solo trae `sub/jti/iss/aud/iat/exp` (verificado en `Enver.API/Security/JwtTokenIssuer.cs` del backend, rama `develop`): sin claims de nombre/correo. El registro devuelve `id`, `fullName` y `email`; esos metadatos (sin contraseña) se guardan CIFRADOS con Android Keystore (misma clave del token) tras el 201 y se leen para saludo/perfil. Si no hay identidad fiable, se muestran placeholders neutros («¡Hola!», «Tu Nombre», «Correo no disponible») — nunca datos inventados.
+- Cambio de cuenta: al iniciar sesión con un correo distinto al de la identidad guardada, ésta se descarta antes de abrir la sesión (nunca se muestran datos del usuario anterior).
+
+### Cambios
+- `data/session/Session.kt`: `Identidad(fullName, email)`; `TokenStorage` añade `saveIdentity/loadIdentity/clearIdentity`, `clearSession` (solo token al expirar) y `clear` (token + identidad al cerrar sesión).
+- `data/session/KeystoreTokenStorage.kt`: identidad cifrada (`identity_enc`/`identity_iv`); fallo de descifrado → limpieza de la identidad (fail-safe).
+- `data/session/SessionManager.kt`: `guardarIdentidadDeRegistro`, `identidad()`, `guardarSesionDeLogin(token, expiraEn, correo)` (descarta identidad si el correo no coincide); `cerrarSesionLocal()` limpia todo.
+- `data/AuthRepository.kt`: registro 201 guarda `fullName`/`email` (del cuerpo o de lo escrito por el usuario); login usa `guardarSesionDeLogin`.
+- `data/AuthGraph.kt`: expone `identidad(context)` (misma instancia de sesión, sin DI duplicado).
+- `ui/screens/usuario/UsuarioUi.kt` (NUEVO, puro, probado en JVM): `saludo()` (solo primer nombre: «Aleks Andrew Garcia Granados» → «¡Hola, Aleks!», sin nombre → «¡Hola! 👋»), `iniciales()`, `nombre/correo/comunidad()` para perfil; `ValoresPerfil` con estadísticas en cero.
+- `ui/screens/home/HomeScreen.kt`: saludo real, badge «Nivel 1 - Rescatista», «0 activos». El «Campus Central - Monterrey» del encabezado global se mantiene (texto congelado en la línea base; anotado como deuda para el propietario).
+- `ui/screens/perfil/PerfilScreen.kt`: nombre/correo/comunidad reales (placeholder neutro si no hay), Nivel 1, Campus Central Tula-Tepeji, reputación 0/5.0, 0 entregas, 0 favores, 0 rescates. Teléfono, CLABE, insignias y roles de repartidor se mantienen (fuera del alcance de esta tarea; registrados como deuda).
+- `ui/screens/onboarding/WelcomeSuccessScreen.kt`: iniciales y nombre reales del registro (antes «MA» / «Mateo Alarcón»).
+- `ui/screens/pedidos/PedidosLocalState.kt`: eliminada `historialDemo` (2 pedidos ficticios); añadido `limpiar()`.
+- `ui/screens/pedidos/PedidosScreen.kt`: el historial muestra solo pedidos locales del usuario; sin pedidos → estado vacío existente; el estado local se limpia al cerrar sesión (en `PerfilScreen`, ambas ramas de `onCerrarSesion`).
+
+### Datos de demostración retirados
+«¡Hola, Mateo!», «Mateo Alarcón»/«MA», «Nivel 4 - Rescatista», «Nivel 4 · Rescatista», «Comunidad @tec.mx» (perfil), «Tu Nombre», «Ing. en Tecnologías Computacionales · 5to Semestre», «ID: A01784920 · Campus Monterrey», «4.9 / 5.0», «34 valoraciones de alumnos», «14» entregas, «8 favores», «28» rescates, «4 obtenidas», «+14 activos», `historialDemo` (2 pedidos).
+
+### Estados vacíos implementados
+Saludo genérico, nombre/correo de perfil como placeholders neutros, «Todavía no tienes pedidos» (ya existente, ahora efectivo al eliminar el fallback de demostración).
+
+### Verificación (evidencia real)
+- `:app:testDebugUnitTest` → **60/60, 0 fallos** (27 `AuthApiIntegrationTest`, 13 `SessionManagerTest`, 8 `UsuarioUiTest` [nueva], 11 `ValidacionEntradaTest`, 1 `ExampleUnitTest`).
+- `:app:compileDebugKotlin` → BUILD SUCCESSFUL; `:app:assembleDebug` → BUILD SUCCESSFUL; `:app:lintDebug` → BUILD SUCCESSFUL, 0 errores / 28 warnings (5 nuevos `ApplySharedPref` en `KeystoreTokenStorage`, mismo patrón `.commit()` ya existente en ese archivo: escritura síncrona deliberada).
+- Invariantes de seguridad: `AccesoPruebaDebug`=0, `DEV_TEST` en `local.properties`=0, permiso `INTERNET`=1. No hay secretos, tokens ni PII en los logs de diagnóstico.
+
+### Límite y estado del backend
+- El registro/login reales siguen bloqueados por el 503 de confianza de CloudFront (documentado en la entrada anterior); no hay E2E real. La identidad se prueba con el servidor local simulado y con la lógica de sesión.
+
+### Pendientes de autorización (no aprobados)
+- Pantalla de Perfil: inconsistencias de campus ("Campus Central - Monterrey" en `EnverGlobalHeader` y "Central UTTT" en `WelcomeSuccessScreen` vs "Central Tula-Tepeji" del perfil); teléfono "+52 (81) 1982-4411", CLABE "Spin by Oxxo", insignias ("5 rescates de calculadoras y cargador"), "Modo Solicitante" y "Perfil de Repartidor ¡Activo!" son datos ficticios no enumerados en esta tarea — requieren decisión del propietario antes de tocarlos (AGENTS §2: no expandir alcance).
+- Capturas visuales en dispositivo: no hay dispositivo USB (`AUWK4HAMINSGKVS8` desconectado) — verificación solo por revisión de diff.
+
+---
+
+## Diagnóstico del fallo de registro — causa raíz en backend 503 + diagnóstico seguro en el cliente (2026-11-19)
+
+**Causa raíz demostrada y LOCALIZADA EN CÓDIGO (no era la app)**: el 503 lo genera **`CloudFrontTrustAdapter`** (`Enver.API/Composition/CloudFrontTrustAdapter.cs:57-61` del repo backend, rama `develop`): la verificación de confianza CloudFront→origen (`X-Enver-Origin-Verify` = secreto + `CloudFront-Forwarded-Proto: https` + `CloudFront-Viewer-Address` ip:puerto) falla (`verified=false`) y, salvo `GET /health` exacto, devuelve 503 `problem+json` (`ApiProblemDetails.cs:35`) ANTES del routing. Evidencia: `GET /`, rutas inexistentes, `POST/HEAD /health` y `GET /health/` → **todos 503**; sólo `GET /health` → 200; `AuthenticationRequestLimitsMiddleware` queda descartado (passthrough cuando no hay metadata de endpoint). `/health` 200 NO acredita dependencias: es liveness sin checks. El mensaje del usuario corresponde a la rama 5xx de `AuthRepositoryApi` ⇒ la app recibió el 503.
+
+### Cambios mínimos (sólo diagnóstico + diferenciación de mensajes)
+- `data/remote/AuthApi.kt`: diagnóstico temporal inyectable (`op`, `etapa` conexion/envio/respuesta/lectura, `http=<código>` o `fallo=<TipoExcepción>`, `duracionMs=`) — NUNCA cuerpos, correos, contraseñas ni tokens; `Resultado.Red(tipo)` clasificado en `TIMEOUT`/`CONEXION`/`TLS`/`OTRO`; `timeoutMs` configurable (default 10 s); `instanceFollowRedirects=false` (una 3xx se declara «respuesta inesperada» en lugar de reescribirse en silencio).
+- `data/AuthGraph.kt`: cablea el logger a Logcat (`Log.d`, tag `EnverAuth`); por defecto `AuthApi` lleva logger no-op para que la JVM de pruebas (sin `isReturnDefaultValues`) no toque `android.util.Log`.
+- `data/AuthRepository.kt`: mensajes diferenciados — timeout → «El servidor tardó demasiado en responder. Intenta de nuevo.», TLS → «No se pudo establecer una conexión segura con el servidor.», desconexión/otro → «No se pudo conectar con el servidor. Revisa tu conexión.»; ramas explícitas 500–599 vs 1xx/3xx («Respuesta inesperada del servidor. Intenta más tarde.»).
+
+### Verificación (evidencia real)
+- `:app:compileDebugKotlin` → BUILD SUCCESSFUL; `:app:testDebugUnitTest` → **53/53, 0 fallos** (+6 pruebas: registro 503 con `http=503` en diagnóstico, registro 3xx sin seguir redirección, login 200 malformado, timeout diferenciado, TLS diferenciado con servidor TCP plano, diagnóstico sin datos sensibles); `:app:assembleDebug` → BUILD SUCCESSFUL; `:app:lintDebug` → 0 errores / 23 warnings (baseline preexistente).
+- Auth intacto: `AccesoPruebaDebug`=0, `DEV_TEST` en `local.properties`=0, permiso `INTERNET`=1. Sólo se modificaron `AuthApi.kt`, `AuthRepository.kt`, `AuthGraph.kt`, `AuthApiIntegrationTest.kt` y docs.
+
+### Investigación profunda (misma fecha) — repositorio backend localizado, sin acceso AWS
+
+- **Repositorio del backend encontrado y leído** (sólo lectura): `https://github.com/enverdelivery/ENVER-Backend.git`, clonado en temp. Ramas: `main` (foundation), **`develop` (53 commits, código real)**, `feature/authentication`, `feature/infrastructure`. `Enver.API/Http/ApiProblemDetails.cs` de `develop` produce **exactamente** la respuesta de producción (title/detail/code/traceId) ⇒ producción corre código derivado de `develop`.
+- **Matriz de acceso real comprobada**: backend repo = LECTURA sí; **AWS = NO** (sin CLI, sin `~/.aws`, sin módulos AWS.Tools, sin variables de entorno, sin otros perfiles con `.aws`); `kubectl` sólo contexto `docker-desktop` (daemon caído); `docker` daemon caído; sin `gh`. Las operaciones AWS históricas (`perfil enver-infra`, SSM, CloudFront) se ejecutaron desde OTRO equipo (usuario `Alexander Vega`), no desde esta máquina.
+- **Regresión acotada en el tiempo**: la `memoria.md` del backend (`develop`) documenta el gate **«ACTIVATE CLOUDFRONT MODE A/B + FINAL HTTPS AUTH TESTS — COMPLETE / REGISTER 201 / LOGIN 200 / LOGOUT 204»** el **2026-11-19 ~04:07 UTC** por la misma URL pública; a las **14:46–14:57 UTC** de hoy todo ruta distinta de `GET /health` devuelve 503 ⇒ la falla es **deriva de configuración posterior a ese gate**, no un defecto de código (mismo código pasó entonces).
+- **Sondas discriminantes (2026-11-19 14:46–14:57 UTC, `curl.exe`, sin efectos secundarios)**: `GET /` → 503 (traceId `719da47185c4d4444ff6b7014931e9c2`); `GET /no-existe-xyz` → 503; `GET /api/v1/auth/xyz` → 503; `POST /health` → 503; `HEAD /health` → 503; `GET /health/` → 503; `POST /api/v1/auth/register` (cuerpo inválido) → 503 (Date `14:57:20 GMT`, traceId `8d6f2ef4523d5eb61a54710974b9dc97`); `GET /health` → 200 `Healthy` en todos los intentos. **Directo al ALB** (`enver-dev-alb-1073601258…`): `GET /health` → 200; **12/12 `GET /` → 503** ⇒ flota uniforme en modo CloudFront activo (sin instancias legacy).
+- **Las tres ramas de deriva posibles** (indistinguibles sin lectura AWS): (a) cabecera de origen `X-Enver-Origin-Verify` ausente/cambiada en la distribución `E2ZL0CKKMP8PIV`; (b) la Origin Request Policy `b9f8d40a-b6b7-4d1c-9cbf-dd55d50341b6` desprendida o sin reenviar `CloudFront-Forwarded-Proto`/`CloudFront-Viewer-Address`; (c) el secreto runtime de los hosts (`/etc/enver/cloudfront-origin.json` → overlay → `/run/enver/appsettings.Runtime.json`) ya no coincide con la distribución.
+- **Checklist para el responsable de backend/infraestructura (sólo lectura)**: 1) `aws cloudfront get-distribution-config --id E2ZL0CKKMP8PIV` → confirmar CustomHeaders `X-Enver-Origin-Verify` presente (sin imprimir valor), `OriginRequestPolicyId = b9f8d40a-…` adjunta al behavior; 2) en A (`i-0a66085b7b2411393`) y B (`i-00de11a3f3c1a8aa5`) vía SSM: `Enabled=true` en `/etc/enver/cloudfront-origin.json`, config efectiva en `/run/enver/appsettings.Runtime.json`, `systemctl status`, digest de imagen `sha256:4148390644…`; 3) journald con los traceIds/horas arriba (el adaptador NO registra el motivo de rechazo — carencia de observabilidad a recomendar); 4) comparar con los recibos del gate de activación (`final-receipt.json` ~04:07 UTC) para detectar qué cambió. **Prohibido para nosotros**: imprimir secretos, mutar AWS, reiniciar servicios o desplegar.
+- **Estado por capas (separado, sin mezclar)**: código Android implementado ✅ · pruebas automatizadas 53/53 ✅ · API pública respondiendo (health) ✅ · **autenticación real verificada E2E ❌ BLOQUEADA por el 503 de confianza** · **artefacto firmado para Play ❌ sigue sin keystore** (requisito independiente; sin nuevo build de release en esta ronda).
+
+### Límite y estado del backend
+- **El endpoint NO responde correctamente en producción**: el registro/login/logout reales siguen bloqueados; no se crearon usuarios ni se ejecutó ningún registro real (las sondas fueron cuerpos inválidos sin efectos). Documentado como BLOQUEADO, no aprobado.
+- Próximo paso concreto: el responsable de infraestructura ejecuta el checklist de sólo lectura anterior, corrige la deriva (restaurar cabecera/policy/secreto según lo que encuentre) y reejecuta el flujo académico único; luego la app Android puede reintentar sin cambios (sólo Logcat `EnverAuth` para confirmar `http=201/200/204`).
+- El dispositivo `AUWK4HAMINSGKVS8` sigue desconectado: comparación on-device PENDIENTE.
+
+---
+
+## Integración real de autenticación — registro/login/logout contra la API (2026-11-19)
+
+Rama `feat/auth-api-integration` (sin commit/push — requieren autorización humana). Contrato entregado por el propietario: base `https://d3htt8nzgp6ksn.cloudfront.net`.
+
+### Transporte y sesión (sin dependencias nuevas)
+- NUEVOS `data/json/JsonLite.kt` (JSON mínimo de sólo cadenas/enteros con escape completo), `data/remote/AuthApi.kt` (`HttpURLConnection`, timeouts 10 s, exige HTTPS en producción vía `require`, sin logs de cuerpos/tokens; `Resultado.Ok/Http/Red`), `data/session/Session.kt` (`Session` + interfaz `TokenStorage`), `data/session/KeystoreTokenStorage.kt` (Keystore AES-256/GCM, en prefs sólo IV+token cifrado+expiración, fallo → `clear()`), `data/session/SessionManager.kt` (puerta única: expiración respetada, `authorizationBearer()`, reloj inyectable) y `data/AuthGraph.kt` (fábrica singleton sin framework DI).
+- `AndroidManifest.xml`: + permiso `INTERNET` (única razón de red).
+
+### Repositorio real
+- `data/AuthRepository.kt`: eliminado el stub `AuthRepositoryPendienteDeContrato`; nuevo `AuthRepositoryApi` en `Dispatchers.IO` con validación previa (dominio/longitud) y mapeo honesto: 401/403 login → "Correo o contraseña incorrectos."; 409 registro → "Ese correo ya está registrado."; 4xx → mensaje del servidor o genérico; 5xx → servidor no disponible; red caída → revisar conexión; `cerrarSesion()` con `Bearer` + sin cuerpo, `204` → éxito, cualquier fallo → **limpieza local siempre** y mensaje que NO afirma confirmación del servidor.
+
+### UI conectada
+- `LoginScreen`: eliminado el bypass `AccesoPruebaDebug` (línea 278); llamada real con spinner/bloqueo; textos de dominio a `@uttt.edu.mx`.
+- `RegisterScreen`: dominio exacto `@uttt.edu.mx`, contraseña ≥12, teléfono OPCIONAL (sólo se valida si se captura y NUNCA se envía), `registrarCuenta(nombre, correo, password)`, estado de carga.
+- `ValidacionEntrada`: + `esEmailInstitucional` (regex exacta, case-insensitive) y + `esPasswordSegura` (≥12).
+- `WelcomeSuccessScreen`: el éxito de registro ahora lleva al LOGIN ("Ir al Login e iniciar sesión") — Home sin login era un bypass de autenticación.
+- Navegación: `NavigationActions.cerrarSesionIrALogin()` elimina `HOME` de la pila; `AppNavHost`/`MainScaffold`/`PerfilScreen` cablean el cierre con `AlertDialog` de confirmación → API real → salida honesta.
+
+### Bypass de prueba eliminado por completo
+- BORRADOS `src/debug/.../AccesoPruebaDebug.kt` y `src/release/.../AccesoPruebaDebug.kt`; eliminado el bloque `debug { buildConfigField DEV_TEST_* }` de `app/build.gradle.kts`; eliminadas las líneas `DEV_TEST_EMAIL/PASSWORD` de `local.properties` (no versionado). Greps de cierre: 0 referencias.
+
+### Verificación (evidencia real)
+- `:app:compileDebugKotlin` → BUILD SUCCESSFUL (sólo warnings preexistentes de deprecación).
+- `:app:testDebugUnitTest` → **47/47, 0 fallos** (16 `AuthApiIntegrationTest` con servidor local simulado: contrato exacto de 3 campos, sin teléfono, 201/200/204/4xx/5xx, red caída, HTTPS-only; 7 `SessionManagerTest`; 11 `ValidacionEntradaTest`; 13 preexistentes).
+- `:app:lintDebug` → BUILD SUCCESSFUL, **0 errores** (23 warnings: 19 preexistentes + 4 menores nuevos en `KeystoreTokenStorage`: `commit()`/`edit` sin KTX — escritura síncrona deliberada).
+- `:app:assembleRelease :app:bundleRelease` → BUILD SUCCESSFUL, pero artefactos **SIN FIRMAR** (`app-release-unsigned.apk` 14 727 421 B; `app-release.aab` 14 273 954 B; `jarsigner -verify` → "jar is unsigned").
+- NO ejecutado: prueba end-to-end contra la API real ni verificación visual en dispositivo (PENDIENTE).
+
+### Bloqueos para Google Play
+- **Sin keystore/`signingConfig`**: Play rechaza APK/AAB sin firmar (bloqueador #1). Recuperación de contraseña sin contrato (fuera de alcance). Prueba en dispositivo y revisión visual PENDIENTES.
+
+---
+
 ## Etapa 8 — Paso 2 con mapa real, buscador funcional y Paso 3 de tiempo (2026-10-31)
 
 ### Dependencias agregadas (justificadas para el mapa)

@@ -34,91 +34,91 @@ Notas de aplicación:
 
 | # | Comprobación | Marca | Evidencia |
 |---|---|---|---|
-| 1.1 Ⓐ | La propia spec contiene problema, alcance y fuera de alcance, requisitos, criterios de aceptación, exclusiones y comportamientos a preservar — documentados y revisables (constitución §A.3) | | |
-| 1.2 Ⓑ | Cada requisito del spec mapea a tarea(s) y a archivos concretos (trazabilidad) | | |
-| 1.3 Ⓒ | Lo entregado no implementa requisitos "extra" fuera del spec | | |
+| 1.1 Ⓐ | La propia spec contiene problema, alcance y fuera de alcance, requisitos, criterios de aceptación, exclusiones y comportamientos a preservar — documentados y revisables (constitución §A.3) | ✅ | `spec.md` §1 problema/ctx · §2 objetivo/alcance · §4 R1–R14 · §6 CA · §7 preservación · §10 exclusiones+protegidos (leído 2026-11-25) |
+| 1.2 Ⓑ | Cada requisito del spec mapea a tarea(s) y a archivos concretos (trazabilidad) | ✅ | R1→T0.1/T2.1 · R2→T1.1/T1.2 · R3→T1.1 · R4→T1.1 · R5→T1.1/T1.2/T5.1 · R6→T1.2 · R7→T1.2 · R8→T2.1/T6.1 · R9→T3.1 · R10→T6.1 · R11→T1.2 · R12→T1.1 · R13→R13 global · R14→T7.1; archivos en `plan.md` §3 y `tasks.md` por tarea (2026-11-25) |
+| 1.3 Ⓒ | Lo entregado no implementa requisitos "extra" fuera del spec | ◻ | Reservado Fase C |
 
 ## 2. Alcance autorizado
 
 | # | Comprobación | Marca | Evidencia |
 |---|---|---|---|
-| 2.1 Ⓑ | El plan lista los archivos afectados (permiso de cambio) y los protegidos; la tarea/slice se atiene a esa lista | | |
-| 2.2 Ⓒ | Ningún archivo protegido (UI, navegación, manifest, build, recursos) cambió fuera de lo autorizado | | |
-| 2.3 Ⓒ | Nada se renombró, movió o eliminó sin estar en el plan | | |
+| 2.1 Ⓑ | El plan lista los archivos afectados (permiso de cambio) y los protegidos; la tarea/slice se atiene a esa lista | ✅ | `plan.md` §3 (afectados: AuthApi/EnverApiV1, JsonLite, AuthGraph, repos, test) y §4 (protegidos: Manifest, build, toml, session, theme, auth screens, Nav); `tasks.md` por-tarea «Archivos permitidos» (2026-11-25) |
+| 2.2 Ⓒ | Ningún archivo protegido (UI, navegación, manifest, build, recursos) cambió fuera de lo autorizado | ◻ | Reservado Fase C |
+| 2.3 Ⓒ | Nada se renombró, movió o eliminó sin estar en el plan | ◻ | Reservado Fase C |
 
 ## 3. Calidad y coherencia arquitectónica
 
 | # | Comprobación | Marca | Evidencia |
 |---|---|---|---|
-| 3.1 Ⓒ | Convenciones del repo respetadas (callbacks en pantallas, tema centralizado, NavRoutes/NavigationActions, `EnverImage`, header global/barra única) | | |
-| 3.2 Ⓑ | El plan no introduce capas ceremoniales, DI, persistencia ni dependencias sin spec | | |
-| 3.3 Ⓒ | Cambios mínimos y localizados (no reescrituras tangenciales) | | |
+| 3.1 Ⓒ | Convenciones del repo respetadas (callbacks en pantallas, tema centralizado, NavRoutes/NavigationActions, `EnverImage`, header global/barra única) | ◻ | Reservado Fase C |
+| 3.2 Ⓑ | El plan no introduce capas ceremoniales, DI, persistencia ni dependencias sin spec | ✅ | `plan.md` §2/§5: sin ViewModel, sin framework DI, singleton `AuthGraph` ampliable, repos delgados, estados en `remember`/`mutableStateOf`; §6 sin migración; §10 DoD (2026-11-25) |
+| 3.3 Ⓒ | Cambios mínimos y localizados (no reescrituras tangenciales) | ◻ | Reservado Fase C |
 
 ## 4. Preservación visual (solo si se afecta UI; ➖ si no aplica)
 
 | # | Comprobación | Marca | Evidencia |
 |---|---|---|---|
-| 4.1 Ⓒ | Alteraciones comparadas 1:1 contra `docs/ENVER_UI_BASELINE.md` (colores hex, textos, dimensiones, navegación, back behavior) | | |
-| 4.2 Ⓒ | Capturas antes/después cuando existe dispositivo/emulador; en su defecto, revisión estática declarada explícitamente como tal | | |
-| 4.3 Ⓐ/Ⓒ | A: el spec DECLARA los cambios de comportamiento visible que propone. C: lo implementado coincide con lo aprobado y nada visible cambió sin spec (no es efecto colateral) | | |
+| 4.1 Ⓒ | Alteraciones comparadas 1:1 contra `docs/ENVER_UI_BASELINE.md` (colores hex, textos, dimensiones, navegación, back behavior) | ◻ | Reservado Fase C |
+| 4.2 Ⓒ | Capturas antes/después cuando existe dispositivo/emulador; en su defecto, revisión estática declarada explícitamente como tal | ◻ | Reservado Fase C |
+| 4.3 Ⓐ/Ⓒ | A: el spec DECLARA los cambios de comportamiento visible que propone. C: lo implementado coincide con lo aprobado y nada visible cambió sin spec (no es efecto colateral) | ✅ (A) | `spec.md` §7 + §5: único cambio visible = resultado de publicación del Paso 4 (éxito local → estados de red); Home/Pedidos/Perfil sin cambios mientras CAPEND; textos nuevos limitados a R6 (2026-11-25) |
 
 ## 5. Seguridad y privacidad
 
 | # | Comprobación | Marca | Evidencia |
 |---|---|---|---|
-| 5.1 Ⓒ | Ningún secreto/token/clave en el diff ni en archivos versionables (`local.properties`, `gradle.properties`, keystores intactos) | | |
-| 5.2 Ⓐ/Ⓒ | A: el spec declara los permisos que necesita (si hay). C: el diff confirma que no hay permisos extra (mínimo privilegio) | | |
-| 5.3 Ⓒ | Sin logs con PII, tokens, ubicación ni contenido de credenciales | | |
+| 5.1 Ⓒ | Ningún secreto/token/clave en el diff ni en archivos versionables (`local.properties`, `gradle.properties`, keystores intactos) | ◻ | Reservado Fase C |
+| 5.2 Ⓐ/Ⓒ | A: el spec declara los permisos que necesita (si hay). C: el diff confirma que no hay permisos extra (mínimo privilegio) | ✅ (A) | `spec.md` §9: «Permisos Android: **ninguno nuevo** (INTERNET ya existe)»; §10 excluye cambios de manifest/permisos (2026-11-25) |
+| 5.3 Ⓒ | Sin logs con PII, tokens, ubicación ni contenido de credenciales | ◻ | Reservado Fase C |
 
 ## 6. Manejo de errores
 
 | # | Comprobación | Marca | Evidencia |
 |---|---|---|---|
-| 6.1 Ⓒ | Los errores nuevos se manejan explícitamente (mensajes existentes conservados; sin excepciones tragadas en silencio) | | |
-| 6.2 Ⓒ | Los errores preexistentes descubiertos quedaron documentados por separado (distinguidos de los introducidos) | | |
+| 6.1 Ⓒ | Los errores nuevos se manejan explícitamente (mensajes existentes conservados; sin excepciones tragadas en silencio) | ◻ | Reservado Fase C |
+| 6.2 Ⓒ | Los errores preexistentes descubiertos quedaron documentados por separado (distinguidos de los introducidos) | ◻ | Reservado Fase C |
 
 ## 7. Pruebas ejecutadas y evidencia
 
 | # | Comprobación | Marca | Evidencia |
 |---|---|---|---|
-| 7.1 Ⓒ | Comando base ejecutado con resultado real: `.\gradlew.bat :app:assembleDebug` (o declarado no-ejecutable con el bloqueo documentado) | | |
-| 7.2 Ⓒ | Tests del slice ejecutados si existen (comando + salida) | | |
-| 7.3 Ⓒ | Ninguna verificación declarada "aprobada" sin ejecución; pendientes listadas con su comando | | |
+| 7.1 Ⓒ | Comando base ejecutado con resultado real: `.\gradlew.bat :app:assembleDebug` (o declarado no-ejecutable con el bloqueo documentado) | ◻ | Reservado Fase C |
+| 7.2 Ⓒ | Tests del slice ejecutados si existen (comando + salida) | ◻ | Reservado Fase C |
+| 7.3 Ⓒ | Ninguna verificación declarada "aprobada" sin ejecución; pendientes listadas con su comando | ◻ | Reservado Fase C |
 
 ## 8. Documentación y memoria
 
 | # | Comprobación | Marca | Evidencia |
 |---|---|---|---|
-| 8.1 Ⓒ | `Memoria.md` actualizado (estado, decisiones con porqué, deuda) | | |
-| 8.2 Ⓒ | Docs técnicos afectados actualizados o anotados como drift | | |
+| 8.1 Ⓒ | `Memoria.md` actualizado (estado, decisiones con porqué, deuda) | ◻ | Reservado Fase C |
+| 8.2 Ⓒ | Docs técnicos afectados actualizados o anotados como drift | ◻ | Reservado Fase C |
 
 ## 9. Revisión del diff
 
 | # | Comprobación | Marca | Evidencia |
 |---|---|---|---|
-| 9.1 Ⓒ | `git diff`/`git status` revisados por humano; archivos creados/modificados listados 1:1 | | |
-| 9.2 Ⓒ | Sin cambios no explicados (whitespace/imports sueltos contados y justificados) | | |
+| 9.1 Ⓒ | `git diff`/`git status` revisados por humano; archivos creados/modificados listados 1:1 | ◻ | Reservado Fase C |
+| 9.2 Ⓒ | Sin cambios no explicados (whitespace/imports sueltos contados y justificados) | ◻ | Reservado Fase C |
 
 ## 10. Dependencias
 
 | # | Comprobación | Marca | Evidencia |
 |---|---|---|---|
-| 10.1 Ⓑ | El plan aprueba explícitamente cualquier dependencia nueva/eliminada/actualizada (porqué + spec); en su defecto ➖ | | |
-| 10.2 Ⓑ | Restricciones de compatibilidad del stack verificadas en el plan (Kotlin 2.2.10 / AGP 9.2.1 / Compose BOM 2026.02.01 / maps-compose 6.12.2) | | |
+| 10.1 Ⓑ | El plan aprueba explícitamente cualquier dependencia nueva/eliminada/actualizada (porqué + spec); en su defecto ➖ | ➖ | Sin dependencias nuevas: `plan.md` §6 «sin cambios de versión de stack» + spec R12 (cero deps); DoD §11 10.1 = ninguna (2026-11-25) |
+| 10.2 Ⓑ | Restricciones de compatibilidad del stack verificadas en el plan (Kotlin 2.2.10 / AGP 9.2.1 / Compose BOM 2026.02.01 / maps-compose 6.12.2) | ✅ | `plan.md` §6 cita las 4 versiones verificadas en `gradle/libs.versions.toml`; sin actualizar (2026-11-25) |
 
 ## 11. Limitaciones y deuda
 
 | # | Comprobación | Marca | Evidencia |
 |---|---|---|---|
-| 11.1 Ⓒ | Limitaciones declaradas (qué NO se verificó y por qué) | | |
-| 11.2 Ⓒ | Deuda nueva registrada en `Memoria.md` con ubicación y condición de resolución | | |
+| 11.1 Ⓒ | Limitaciones declaradas (qué NO se verificó y por qué) | ◻ | Reservado Fase C |
+| 11.2 Ⓒ | Deuda nueva registrada en `Memoria.md` con ubicación y condición de resolución | ◻ | Reservado Fase C |
 
 ## 12. Registro de aprobación por fase
 
 | Fase | Ítems obligatorios sin resolver (debe ser cero) | Acción al firmar | Revisor humano | Fecha | Versión del artefacto aprobado |
 |---|---|---|---|---|---|
-| A — Especificación | | ✅ Aprobada / ➖ Rechazada con motivo | | | |
-| B — Planificación (plan y, re-verificado, tasks) | | ✅ Aprobados / ➖ Rechazados con motivo | | | |
+| A — Especificación | 0 (1.1 ✅ · 4.3-A ✅ · 5.2-A ✅) | ✅ Aprobada / ➖ Rechazada con motivo | Decisión autorizada por el usuario de esta conversación | 2026-11-25 | `specs/FT-07-integracion-api-v1/spec.md` v1 |
+| B — Planificación (plan y, re-verificado, tasks) | 0 (1.2 ✅ · 2.1 ✅ · 3.2 ✅ · 10.1 ➖ · 10.2 ✅) | ✅ Aprobados / ➖ Rechazados con motivo | Decisión autorizada por el usuario de esta conversación | 2026-11-25 | `plan.md` + `tasks.md` (tasks re-verificadas) |
 | C — Implementación y revisión | | ✅ Cerrado con evidencia / ➖ Devuelto con motivo | | | |
 
 Reglas del registro:
