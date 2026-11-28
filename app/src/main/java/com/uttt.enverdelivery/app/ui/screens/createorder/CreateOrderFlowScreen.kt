@@ -14,7 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -93,6 +92,9 @@ class CreateOrderUiState {
 
     // Paso 3: tiempo de entrega deseado
     var deliveryTime by mutableStateOf<String?>(null)
+
+    // Paso 3: hora exacta para "Hoy más tarde" ("HH:mm", 24 h; local al flujo).
+    var horaHoyMasTarde by mutableStateOf<String?>(null)
 }
 
 private const val TOTAL_STEPS = 4
@@ -123,10 +125,10 @@ fun CreateOrderFlowScreen(
             onContinueClick = { currentStep = 4 },
             modifier = modifier
         )
-        4 -> CreateOrderStepPlaceholder(
-            stepNumber = 4,
-            nextStepNumber = null,
+        4 -> CreateOrderStep4Content(
+            uiState = uiState,
             onBackClick = { currentStep = 3 },
+            onEditClick = { currentStep = 1 },
             modifier = modifier
         )
     }
@@ -323,7 +325,7 @@ fun CreateOrderStep1Content(
             },
             isError = tarifaError,
             supportingText = {
-                if (tarifaError) Text("Ingresa una tarifa válida mayor a $0.00", color = Color(0xFFDC2626), fontSize = 10.sp)
+                if (tarifaError) Text(mensajeErrorTarifa(uiState.tarifa), color = Color(0xFFDC2626), fontSize = 10.sp)
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
@@ -618,7 +620,7 @@ private fun launchTakePicture(
     launcher.launch(FileProvider.getUriForFile(context, "com.uttt.enverdelivery.app.fileprovider", file))
 }
 
-private fun decodeSampledBitmap(file: File): Bitmap? {
+internal fun decodeSampledBitmap(file: File): Bitmap? {
     if (!file.exists()) return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
@@ -628,32 +630,19 @@ private fun decodeSampledBitmap(file: File): Bitmap? {
     return BitmapFactory.decodeFile(file.absolutePath, options)
 }
 
-// Sanitización de la tarifa: solo dígitos + un punto decimal (máx 2 decimales),
-// sin negativos ni caracteres arbitrarios.
-private fun sanitizeTarifa(raw: String): String {
-    val cleaned = StringBuilder()
-    var decimalStarted = false
-    var decimalCount = 0
-    for (c in raw) {
-        when {
-            c.isDigit() -> {
-                if (!decimalStarted || decimalCount < 2) {
-                    cleaned.append(c)
-                    if (decimalStarted) decimalCount++
-                }
-            }
-            c == '.' && !decimalStarted && cleaned.isNotEmpty() -> {
-                decimalStarted = true
-                cleaned.append('.')
-            }
-        }
-    }
-    return cleaned.toString()
-}
+// Delegación a ValidacionTarifa (lógica pura testeada en unitarios):
+// entrada sanitizada (máx 5 enteros / 2 decimales / sin negativos ni letras)
+// y validación de formato + rango (0 < importe <= 99999.99).
+private fun sanitizeTarifa(raw: String): String = ValidacionTarifa.sanitize(raw)
 
-private fun isValidTarifa(value: String): Boolean {
-    val amount = value.toDoubleOrNull() ?: return false
-    return amount > 0.0
+private fun isValidTarifa(value: String): Boolean = ValidacionTarifa.esValida(value)
+
+// Mensaje específico cuando el importe es cero (decisión: la tarifa debe ser
+// estrictamente mayor que $0.00); el resto de formatos inválidos usa el mensaje general.
+private fun mensajeErrorTarifa(tarifa: String): String {
+    val valor = tarifa.toDoubleOrNull()
+    return if (valor != null && valor <= 0.0) "La tarifa debe ser mayor que $0.00"
+    else "Ingresa una tarifa válida mayor a $0.00"
 }
 
 @Composable
@@ -704,67 +693,4 @@ fun StepProgressBar(currentStep: Int, modifier: Modifier = Modifier) {
     }
 }
 
-// --- PASOS 2 A 4: PLACEHOLDERS CONECTADOS AL FLUJO (diseño pendiente de referencia) ---
-@Composable
-private fun CreateOrderStepPlaceholder(
-    stepNumber: Int,
-    nextStepNumber: Int?,
-    onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp)
-    ) {
-        TextButton(onClick = onBackClick, contentPadding = PaddingValues(0.dp)) {
-            Text("← Regresar", fontSize = 12.sp, color = EnverDarkGreen)
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        OrderStepProgressHeader(currentStep = stepNumber)
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 120.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "Paso $stepNumber en construcción",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF0F172A)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "El diseño de este paso se integrará al entregar el código de referencia. Tus datos del paso anterior se conservan.",
-                fontSize = 12.sp,
-                color = EnverTextMuted,
-                textAlign = TextAlign.Center
-            )
-            if (nextStepNumber != null) {
-                Spacer(modifier = Modifier.height(20.dp))
-                Button(
-                    onClick = {},
-                    enabled = false,
-                    shape = RoundedCornerShape(25.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = EnverGreen,
-                        disabledContainerColor = EnverTextMuted.copy(alpha = 0.3f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                ) {
-                    Text(
-                        text = "Continuar",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            }
-        }
-    }
-}
+// --- PASO 4: implementado en CreateOrderStep4Screen.kt (los 4 pasos tienen pantalla real) ---

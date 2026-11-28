@@ -23,7 +23,7 @@ class ValidacionEntradaTest {
         assertFalse(ValidacionEntrada.esEmailValido("   "))
     }
 
-    // --- Teléfono (regla provisional 8-15 dígitos) ---
+    // --- Teléfono (regla de interfaz vigente: exactamente 10 dígitos) ---
     @Test
     fun telefono_valido_acepta_10_digitos_con_separadores() {
         assertTrue(ValidacionEntrada.esTelefonoValido("5512345678"))
@@ -33,6 +33,7 @@ class ValidacionEntradaTest {
     @Test
     fun telefono_invalido_rechaza_largos_y_letras() {
         assertFalse(ValidacionEntrada.esTelefonoValido("1234567"))
+        assertFalse(ValidacionEntrada.esTelefonoValido("123456789"))
         assertFalse(ValidacionEntrada.esTelefonoValido("1234567890123456"))
         assertFalse(ValidacionEntrada.esTelefonoValido("55abc123"))
         assertFalse(ValidacionEntrada.esTelefonoValido(""))
@@ -63,5 +64,33 @@ class ValidacionEntradaTest {
     fun noVacio_rechaza_blancos() {
         assertFalse(ValidacionEntrada.noVacio("   "))
         assertTrue(ValidacionEntrada.noVacio("Nombre"))
+    }
+
+    // --- Dominio institucional EXACTO del contrato de registro ---
+    @Test
+    fun dominio_institucional_acepta_solo_uttt_edu_mx() {
+        assertTrue(ValidacionEntrada.esEmailInstitucional("alumno@uttt.edu.mx"))
+        // case-insensitive
+        assertTrue(ValidacionEntrada.esEmailInstitucional("ALUMNO@UTTT.EDU.MX"))
+    }
+
+    @Test
+    fun dominio_institucional_rechaza_otros_dominios() {
+        assertFalse(ValidacionEntrada.esEmailInstitucional("alumno@gmail.com"))
+        assertFalse(ValidacionEntrada.esEmailInstitucional("alumno@uttt.edu.mx.x"))
+        assertFalse(ValidacionEntrada.esEmailInstitucional("alumno@sub.uttt.edu.mx"))
+        assertFalse(ValidacionEntrada.esEmailInstitucional("alumno@uttt.edu"))
+        assertFalse(ValidacionEntrada.esEmailInstitucional("sin-arroba.uttt.edu.mx"))
+        assertFalse(ValidacionEntrada.esEmailInstitucional(""))
+    }
+
+    // --- Longitud mínima de contraseña (contrato: >= 12) ---
+    @Test
+    fun password_segura_exige_12_caracteres() {
+        assertTrue(ValidacionEntrada.esPasswordSegura("123456789012"))
+        assertTrue(ValidacionEntrada.esPasswordSegura("claveMuuyLarga123"))
+        assertFalse(ValidacionEntrada.esPasswordSegura("12345678901"))
+        assertFalse(ValidacionEntrada.esPasswordSegura(""))
+        assertFalse(ValidacionEntrada.esPasswordSegura("   "))
     }
 }

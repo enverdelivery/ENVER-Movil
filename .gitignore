@@ -42,3 +42,17 @@ signing/
 # Copias temporales
 *.orig
 *.swp
+# Artefactos de empaquetado generados (nunca versionar binarios de app)
+*.aab
+*.apk
+app/release/
+# Logs de compilación en la raíz del repo (salidas temporales de Gradle)
+/build.txt
+/build_output.txt
+/clean_build.txt
+/compile_*.txt
+/err.txt
+/errors.txt
+/lint_out.txt
+/test_out.txt
+/con

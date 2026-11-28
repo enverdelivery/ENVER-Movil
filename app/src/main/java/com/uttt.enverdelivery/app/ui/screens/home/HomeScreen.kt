@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uttt.enverdelivery.app.R
+import com.uttt.enverdelivery.app.data.AuthGraph
 import com.uttt.enverdelivery.app.ui.components.media.EnverImage
 import com.uttt.enverdelivery.app.ui.components.media.ImageSource
 import com.uttt.enverdelivery.app.ui.theme.EnverBadgeBg
@@ -31,6 +33,8 @@ import com.uttt.enverdelivery.app.ui.theme.EnverGreen
 import com.uttt.enverdelivery.app.ui.theme.EnverInputBg
 import com.uttt.enverdelivery.app.ui.theme.EnverSubtleGreenBg
 import com.uttt.enverdelivery.app.ui.theme.EnverTextMuted
+import com.uttt.enverdelivery.app.ui.screens.usuario.UsuarioUi
+import com.uttt.enverdelivery.app.ui.screens.usuario.ValoresPerfil
 
 data class OrderItem(
     val id: String,
@@ -56,6 +60,10 @@ fun HomeScreen(
     var selectedFilter by rememberSaveable { mutableStateOf("Lo más solicitado") }
     val scrollState = rememberScrollState()
 
+    // Identidad real del registro (cifrada en la sesión); null → saludo genérico.
+    val contexto = LocalContext.current
+    val identidad = remember { AuthGraph.identidad(contexto) }
+
     // Pedidos existentes por sub-filtro: fuente única en SampleArticles (FT-02)
     val mostRequestedOrders = SampleArticles.mostRequested
     // Aún no se entregan datos de pedidos recientes: el espacio se conserva vacío
@@ -74,7 +82,7 @@ fun HomeScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
 
-            // SALUDO + INSIGNIA DE USUARIO (Nivel 4 - Rescatista)
+            // SALUDO + INSIGNIA DE USUARIO (Nivel inicial del rescatista)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -82,7 +90,7 @@ fun HomeScreen(
             ) {
                 Column {
                     Text(
-                        text = "¡Hola, Mateo! 👋",
+                        text = UsuarioUi.saludo(identidad?.fullName),
                         fontSize = 26.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF0F172A)
@@ -108,7 +116,7 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Nivel 4 - Rescatista",
+                            text = ValoresPerfil.NIVEL_HOME,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = EnverDarkGreen
@@ -358,7 +366,7 @@ fun HomeScreen(
             }
 
             Text(
-                text = "+14 activos",
+                text = ValoresPerfil.PEDIDOS_ACTIVOS,
                 fontSize = 12.sp,
                 color = EnverTextMuted,
                 fontWeight = FontWeight.SemiBold
@@ -415,7 +423,7 @@ fun HomeScreen(
                         color = Color(0xFF1E293B)
                     )
                     Text(
-                        text = "Solo usuarios con correo @tec.mx o credencial oficial.",
+                        text = "Solo usuarios con correo ${ValoresPerfil.COMUNIDAD_POR_DEFECTO} o credencial oficial.",
                         fontSize = 10.sp,
                         color = EnverTextMuted
                     )

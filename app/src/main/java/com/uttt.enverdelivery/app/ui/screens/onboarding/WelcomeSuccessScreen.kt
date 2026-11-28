@@ -15,11 +15,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.uttt.enverdelivery.app.data.AuthGraph
+import com.uttt.enverdelivery.app.ui.screens.usuario.UsuarioUi
+import com.uttt.enverdelivery.app.ui.screens.usuario.ValoresPerfil
 import com.uttt.enverdelivery.app.ui.theme.EnverBackground
 import com.uttt.enverdelivery.app.ui.theme.EnverBadgeBg
 import com.uttt.enverdelivery.app.ui.theme.EnverCardBg
@@ -29,8 +33,16 @@ import com.uttt.enverdelivery.app.ui.theme.EnverInfoBg
 
 @Composable
 fun WelcomeSuccessScreen(
-    onGoHomeClick: () -> Unit = {}
+    // Tras el registro el usuario todavía NO tiene sesión: el destino es el
+    // login (nunca Home, que sería entrar sin autenticar).
+    onIniciarSesionClick: () -> Unit = {}
 ) {
+    // Identidad real recién registrada (se guardó cifrada en el registro);
+    // sin ella se muestra un rótulo neutro, nunca un nombre inventado.
+    val contexto = LocalContext.current
+    val identidad = remember { AuthGraph.identidad(contexto) }
+    val nombreRegistro = UsuarioUi.nombreBienvenida(identidad)
+    val inicialesRegistro = UsuarioUi.iniciales(nombreRegistro)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -122,7 +134,7 @@ fun WelcomeSuccessScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                // Avatar con iniciales MA
+                                // Avatar con iniciales del nombre registrado
                                 Surface(
                                     color = Color(0xFFE2E8F0),
                                     shape = CircleShape,
@@ -130,7 +142,7 @@ fun WelcomeSuccessScreen(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
-                                            text = "MA",
+                                            text = inicialesRegistro,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = EnverDarkGreen
@@ -147,7 +159,7 @@ fun WelcomeSuccessScreen(
                                         letterSpacing = 0.5.sp
                                     )
                                     Text(
-                                        text = "Mateo Alarcón",
+                                        text = nombreRegistro,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF1E293B)
@@ -229,7 +241,7 @@ fun WelcomeSuccessScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "Central UTTT",
+                                        text = ValoresPerfil.CAMPUS,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF1E293B)
@@ -276,7 +288,7 @@ fun WelcomeSuccessScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Podrás activar el rol de Repartidor en cualquier momento desde tu perfil para salvar clases y recibir propinas.",
+                                text = "El rol de Repartidor se habilitará en una próxima actualización de ENVER.",
                                 fontSize = 10.sp,
                                 color = Color(0xFF64748B),
                                 lineHeight = 13.sp
@@ -309,7 +321,7 @@ fun WelcomeSuccessScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
-                    onClick = onGoHomeClick,
+                    onClick = onIniciarSesionClick,
                     shape = RoundedCornerShape(25.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = EnverGreen),
                     modifier = Modifier
@@ -321,7 +333,7 @@ fun WelcomeSuccessScreen(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = "Ir al Home y explorar pedidos",
+                            text = "Ir al Login e iniciar sesión",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White

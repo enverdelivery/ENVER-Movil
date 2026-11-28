@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
-import com.uttt.enverdelivery.app.data.AuthRepositoryPendienteDeContrato
+import com.uttt.enverdelivery.app.data.AuthGraph
 import kotlinx.coroutines.launch
 import com.uttt.enverdelivery.app.data.ResultadoAutenticacion
 import com.uttt.enverdelivery.app.ui.theme.EnverBackground
@@ -65,12 +65,14 @@ fun RegisterScreen(
     var password by remember { mutableStateOf("") }
     var isPasswordVisible by remember { mutableStateOf(false) }
     var termsAccepted by remember { mutableStateOf(false) }
-    // FT-06: indicador dinámico + estado honesto de integración pendiente.
+    // FT-06: indicador dinámico + estado honesto del registro real.
     val nivelSeguridad = ValidacionEntrada.evaluarNivelDeSeguridad(password)
     var mensajeEstado by remember { mutableStateOf("") }
+    // Bloqueo del botón mientras la solicitud está en curso.
+    var cargando by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val authRepository = remember { AuthRepositoryPendienteDeContrato() }
     val contexto = LocalContext.current
+    val authRepository = remember { AuthGraph.repositorio(contexto) }
 
     var selectedCountry by remember { mutableStateOf(COUNTRIES.first()) }
     var countryMenuExpanded by remember { mutableStateOf(false) }
@@ -81,6 +83,7 @@ fun RegisterScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(EnverBackground)
+            .imePadding()
             .padding(20.dp)
     ) {
         Column(
@@ -192,16 +195,13 @@ fun RegisterScreen(
                             color = Color(0xFF1E293B)
                         )
                     }
-                    Text(
-                        text = "Como figura en tu credencial",
-                        fontSize = 10.sp,
-                        color = EnverTextMuted
-                    )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = fullName,
-                    onValueChange = { fullName = it },
+                    // Límite de interfaz: máximo 50 caracteres (requisito UI del registro;
+                    // pendiente de confirmación contractual del backend).
+                    onValueChange = { if (it.length <= 50) fullName = it },
                     placeholder = { Text("ej. Mateo Alarcón", color = Color(0xFF94A3B8), fontSize = 13.sp) },
                     leadingIcon = {
                         Icon(
@@ -213,6 +213,9 @@ fun RegisterScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFF0F172A),
+                        unfocusedTextColor = Color(0xFF0F172A),
+                        cursorColor = EnverGreen,
                         focusedContainerColor = EnverInputBg,
                         unfocusedContainerColor = EnverInputBg,
                         focusedBorderColor = Color.Transparent,
@@ -244,31 +247,18 @@ fun RegisterScreen(
                             color = Color(0xFF1E293B)
                         )
                     }
-                    // Badge de validación
-                    Surface(
-                        color = EnverBadgeBg,
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(text = "✔", fontSize = 9.sp, color = EnverDarkGreen)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Se validará matrícula",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = EnverDarkGreen
-                            )
-                        }
-                    }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = email,
-                    onValueChange = { email = it },
-                    placeholder = { Text("ej. mateo.alarcon@campus.edu", color = Color(0xFF94A3B8), fontSize = 13.sp) },
+                    // Límite de interfaz: el PREFIJO (parte antes de @) máximo 20
+                    // caracteres; lo que va después de @ no se restringe. Ej.
+                    // "usuario123@uttt.edu.mx" (10 antes de @) es válido.
+                    onValueChange = {
+                        val arroba = it.indexOf('@')
+                        if (arroba == -1 || arroba <= 20) email = it
+                    },
+                    placeholder = { Text("ej. mateo.alarcon@uttt.edu.mx", color = Color(0xFF94A3B8), fontSize = 13.sp) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.MailOutline,
@@ -279,18 +269,15 @@ fun RegisterScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFF0F172A),
+                        unfocusedTextColor = Color(0xFF0F172A),
+                        cursorColor = EnverGreen,
                         focusedContainerColor = EnverInputBg,
                         unfocusedContainerColor = EnverInputBg,
                         focusedBorderColor = Color.Transparent,
                         unfocusedBorderColor = Color.Transparent
                     ),
                     modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "🔒 Te enviaremos un pin rápido de activación universitaria.",
-                    fontSize = 10.sp,
-                    color = EnverTextMuted
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -310,7 +297,7 @@ fun RegisterScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "WhatsApp / Teléfono móvil",
+                            text = "WhatsApp / Teléfono móvil (opcional)",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
                             color = Color(0xFF1E293B)
@@ -378,7 +365,9 @@ fun RegisterScreen(
 
                     OutlinedTextField(
                         value = phone,
-                        onValueChange = { phone = it },
+                        // Límite de interfaz: exactamente 10 dígitos numéricos;
+                        // se descartan letras/símbolos y se corta al llegar a 10.
+                        onValueChange = { phone = it.filter { c -> c.isDigit() }.take(10) },
                         placeholder = { Text("55 1234 5678", color = Color(0xFF94A3B8), fontSize = 13.sp) },
                         leadingIcon = {
                             Icon(
@@ -428,7 +417,7 @@ fun RegisterScreen(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    placeholder = { Text("🔑 Mínimo 8 caracteres", color = Color(0xFF94A3B8), fontSize = 13.sp) },
+                    placeholder = { Text("🔑 Mínimo 12 caracteres", color = Color(0xFF94A3B8), fontSize = 13.sp) },
                     trailingIcon = {
                         IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
                             Icon(
@@ -443,6 +432,9 @@ fun RegisterScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFF0F172A),
+                        unfocusedTextColor = Color(0xFF0F172A),
+                        cursorColor = EnverGreen,
                         focusedContainerColor = EnverInputBg,
                         unfocusedContainerColor = EnverInputBg,
                         focusedBorderColor = Color.Transparent,
@@ -540,55 +532,68 @@ fun RegisterScreen(
             ) {
                 Button(
                     onClick = {
+                        if (cargando) return@Button
                         mensajeEstado = when {
                             !ValidacionEntrada.noVacio(fullName) ->
                                 "Escribe tu nombre completo."
                             !ValidacionEntrada.esEmailValido(email) ->
                                 "Escribe un correo electrónico válido."
-                            !ValidacionEntrada.esTelefonoValido(phone) ->
-                                "Escribe un teléfono móvil válido (8 a 15 dígitos)."
-                            !ValidacionEntrada.noVacio(password) ->
-                                "Escribe una contraseña."
+                            !ValidacionEntrada.esEmailInstitucional(email) ->
+                                "El correo debe terminar en @uttt.edu.mx."
+                            // Teléfono OPCIONAL: sólo se valida si se capturó.
+                            phone.isNotBlank() && !ValidacionEntrada.esTelefonoValido(phone) ->
+                                "Escribe un teléfono de 10 dígitos o déjalo vacío."
+                            !ValidacionEntrada.esPasswordSegura(password) ->
+                                "La contraseña debe tener al menos 12 caracteres."
                             !termsAccepted ->
                                 "Debes aceptar el Aviso de Privacidad y los Términos para crear tu cuenta."
                             else -> ""
                         }
                         if (mensajeEstado.isEmpty()) {
-                            // Registro localmente válido; el resultado real lo dará el
-                            // servidor (pendiente de contrato): hoy el repositorio
-                            // devuelve el aviso honesto y NO se navega a éxito simulado.
+                            // Registro real contra POST /api/v1/auth/register.
+                            // El teléfono NO se envía: el contrato del backend
+                            // sólo admite fullName, email y password.
+                            cargando = true
                             scope.launch {
                                 val resultado = authRepository.registrarCuenta(
                                     fullName.trim(),
                                     email.trim(),
-                                    phone.trim(),
                                     password
                                 )
+                                cargando = false
                                 if (resultado is ResultadoAutenticacion.Error) {
                                     mensajeEstado = resultado.mensaje
                                 } else {
-                                    // Exito real (futuro): se navegará vía onSubmitClick.
                                     mensajeEstado = ""
                                     onSubmitClick()
                                 }
                             }
                         }
                     },
+                    enabled = !cargando,
                     shape = RoundedCornerShape(25.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = EnverGreen),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
                 ) {
+                    if (cargando) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
                     Text(
-                        text = "Crear mi Cuenta Universitaria",
+                        text = if (cargando) "Creando tu cuenta…" else "Crear mi Cuenta Universitaria",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                 }
 
-                // Mensaje de estado honesto (validación local / integración pendiente)
+                // Mensaje de estado honesto (validación local / error del servidor)
                 if (mensajeEstado.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(

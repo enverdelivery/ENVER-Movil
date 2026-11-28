@@ -29,6 +29,9 @@ android {
     }
 
     buildTypes {
+        // NOTA: se eliminó el bloque `debug` con buildConfigField DEV_TEST_*:
+        // el acceso de prueba/bypass fue retirado; no existe ninguna llave
+        // alternativa de autenticación (sólo la API real).
         release {
             optimization {
                 enable = false
@@ -41,6 +44,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

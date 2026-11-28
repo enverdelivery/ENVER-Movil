@@ -43,7 +43,7 @@
 - Badge "¡REGISTRO COMPLETADO! 🎉" (fondo `EnverBadgeBg` 0xFFD1FAE5, 20dp esquinas, punto verde, 11sp verde oscuro Bold).
 - Círculo verde central 96dp con `CheckCircle` blanco 48dp, elevación 8dp.
 - "¡Bienvenido a la comunidad\nENVER!" 24sp ExtraBold centrado (0xFF0F172A).
-- Tarjeta de perfil (padding 16dp): avatar 40dp 0xFFE2E8F0 con "MA" verde oscuro; "ESTUDIANTE" (10sp, 0xFF64748B) + "Mateo Alarcón" (16sp Bold); badge "Activo" verde tenue con punto; división 0xFFF1F5F9; fila Rol Inicial ("Solicitante" con `PersonOutline` verde) / Campus Asignado ("Central UTTT" con `LocationOn`).
+- Tarjeta de perfil (padding 16dp): avatar 40dp 0xFFE2E8F0 con las iniciales del nombre registrado (ej. "AG") verde oscuro; "ESTUDIANTE" (10sp, 0xFF64748B) + el nombre del registro (16sp Bold; "Nuevo usuario" si no hay identidad); badge "Activo" verde tenue con punto; división 0xFFF1F5F9; fila Rol Inicial ("Solicitante" con `PersonOutline` verde) / Campus Asignado ("Campus Central Tula-Tepeji" con `LocationOn`).
 - Caja informativa `EnverInfoBg` (0xFFEEF2F6, 16dp): círculo morado 0xFF4F46E5 36dp con `DirectionsBike`, "¿Quieres ganar dinero libre?" y subtexto.
 - Tip centrado ámbar: "💡 Tip: Tu primer rescate incluye entrega prioritaria" (0xFFD97706).
 - Botón "Ir al Home y explorar pedidos" + "→" (verde, 50dp).
@@ -51,19 +51,19 @@
 
 ### 1.5 MainScaffold + navegación inferior — `ui/components/navigation/MainScaffold.kt`, `EnverBottomNavigationBar.kt`, `EnverGlobalHeader.kt`
 - `Scaffold` con `containerColor = EnverBackground`; bottomBar = barra inferior; contenido = Column(header global + sección activa con `weight(1f)`).
-- **EnverGlobalHeader** (solo instancia en MainScaffold): `Box` con rayo ⚡ en círculo verde 40dp alineado CenterStart; bloque central centrado con "ENVER — SÁLVAME LA CLASE" (14sp ExtraBold) y debajo "Campus Central - Monterrey" (11sp muted con `LocationOn` 12dp). Padding 20/10dp. **Nunca duplicar en pantallas** (convención de `FRONTEND_ARCHITECTURE.md:66`).
+- **EnverGlobalHeader** (solo instancia en MainScaffold): `Box` con rayo ⚡ en círculo verde 40dp alineado CenterStart; bloque central centrado con "ENVER — SÁLVAME LA CLASE" (14sp ExtraBold) y debajo "Campus Central Tula-Tepeji" (11sp muted con `LocationOn` 12dp). Padding 20/10dp. **Nunca duplicar en pantallas** (convención de `FRONTEND_ARCHITECTURE.md:66`).
 - **EnverBottomNavigationBar**: Surface blanca, sombra 8dp, alto 64dp, padding horizontal 24dp; iconos outlined 24dp (`Home`, `Receipt`, `PersonOutline`); activo `EnverGreen`, inactivo `EnverTextMuted`; FAB central circular verde 44dp con `Add` blanco. **Solo iconos, sin etiquetas.**
 - Secciones: Inicio | Nuevo (FAB) | Pedidos | Perfil; Pedidos y Perfil = placeholders "Pantalla en construcción" (18sp Bold 0xFF0F172A + 12sp muted). Los placeholders SON parte de la línea base actual (su diseño real es deuda).
 - Navegación inferior cambia por estado (no rutas); mantener ese comportamiento al migrar a rutas reales si se decide (ver doc 3, decisión abierta).
 
 ### 1.6 Home (sección Inicio) — `ui/screens/home/HomeScreen.kt`
-- Saludo "¡Hola, Mateo! 👋" (26sp Bold) + "¿Qué te salva la clase hoy?" (13sp muted); a la derecha badge "⚡ Nivel 4 - Rescatista" (fondo `EnverBadgeBg`, 12dp esquinas, 10sp Bold verde oscuro). **Única ubicación de la insignia.**
+- Saludo del registro: «¡Hola, [primer nombre]! 👋» (26sp Bold) — ej. «¡Hola, Aleks! 👋» para «Aleks Andrew Garcia Granados» — o «¡Hola! 👋» sin nombre fiable; "¿Qué te salva la clase hoy?" (13sp muted); a la derecha badge "⚡ Nivel 1 - Rescatista" (fondo `EnverBadgeBg`, 12dp esquinas, 10sp Bold verde oscuro). **Única ubicación de la insignia.**
 - Switch de modos (contenedor `EnverInputBg` 28dp esquinas, padding 4dp): "✦ Necesito algo" e "🛍 Quiero repartir" (`ShoppingBag` 14dp); activo verde con texto blanco, 24dp esquinas, 44dp alto. Cambiar de modo **no cambia el contenido actual** (comportamiento a preservar hasta tener datos).
 - Chips de filtro: "🔥 Lo más solicitado" y "🕒 Más reciente"; blanco + borde 0xFFE2E8F0 / seleccionado fondo `EnverSubtleGreenBg` (0xFFE6F4EA) + borde verde + label `EnverDarkGreen`.
 - Tarjetas de pedido (`OrderCardVerticalFullWidth`, apiladas con 16dp de separación): Card 24dp esquinas fondo `EnverCardBg` elevación 2dp; zona imagen 140dp fondo 0xFFCBD5E1 con `EnverImage(ImageSource.Local(...))` (recursos `articulo_calculadora_casio`, `articulo_cartulina_plumon` en `res/drawable-nodpi/`); badge flotante blanco alfa 0.9 con "🏷️" y categoría (10sp Bold 0xFF1E293B); etiqueta "ARTÍCULOS SOLICITADOS" (9sp Bold muted letterSpacing 0.5sp); título 15sp Bold máx 2 líneas con ellipsis; fila "COSTO"/"TU GANANCIA TOTAL" (9sp muted) + precio (18sp ExtraBold verde) + botón "Ver detalles →" (38dp alto, 16dp esquinas); badge opcional "✔ 100% tuya - Sin comisión de app" (fondo `EnverBadgeBg`, 9sp).
 - Datos actuales: 2 pedidos de "Lo más solicitado" (Calculadora científica Casio fx-991 $45 MXN; Cartulina blanca + plumón negro $40 MXN con is100PercentYours, "Alex Martinez", "4.9 · 14 rescates", "TICs"); "Más reciente" → "No hay pedidos recientes".
 - Banner emergencia: fondo 0xFF047857, 24dp esquinas, padding 20dp; badge "⚡ ULTRA EXPRESS" (fondo 0xFF065F46, blanco 10sp Bold) + "Entrega prom: 12 min" (0xFFA7F3D0); "¿Emergencia en plena\nclase?" (22sp ExtraBold blanco); "Lanzamos tu aviso a +180 compañeros\nque están caminando por tu edificio." (12sp 0xFFD1FAE5); botón blanco "⚡ Pedir auxilio" (texto 0xFF047857, 20dp esquinas, 44dp alto) → cambia de sección a NUEVO.
-- "Mis pedidos activos" con punto verde 6dp + "+14 activos" (12sp muted SemiBold); Surface blanca 20dp con "No hay pedidos" centrado.
+- "Mis pedidos activos" con punto verde 6dp + "0 activos" (12sp muted SemiBold); Surface blanca 20dp con "No hay pedidos" centrado.
 - Banner "100% Estudiantes Verificados" (`VerifiedUser` verde oscuro 20dp) con "Solo usuarios con correo @tec.mx o credencial oficial." (10sp).
 
 ### 1.7 Pedido Paso 1 — `ui/screens/createorder/CreateOrderFlowScreen.kt`
@@ -138,15 +138,16 @@ Tipografía: `Type.kt` define solo `bodyLarge` (16sp/24sp lineHeight); el resto 
 ## 4. Textos importantes que deben mantenerse ( sposób de referencia rápida)
 
 - "Sálvame la clase" / "La red de ayuda instantánea del campus" (splash)
-- "ENVER — SÁLVAME LA CLASE" / "Campus Central - Monterrey" (header global)
-- "Nivel 4 - Rescatista", "¡Hola, Mateo! 👋", "¿Qué te salva la clase hoy?" (Home)
+- "ENVER — SÁLVAME LA CLASE" / "Campus Central Tula-Tepeji" (header global)
+- "Nivel 1 - Rescatista", "¡Hola, [primer nombre]! 👋" / "¡Hola! 👋", "¿Qué te salva la clase hoy?" (Home)
 - "Necesito algo" / "Quiero repartir"; "Lo más solicitado" / "Más reciente"
-- "ULTRA EXPRESS", "Entrega prom: 12 min", "Pedir auxilio", "+14 activos"
-- "100% Estudiantes Verificados" / "Solo usuarios con correo @tec.mx o credencial oficial."
+- "ULTRA EXPRESS", "Entrega prom: 12 min", "Pedir auxilio", "0 activos"
+- "100% Estudiantes Verificados" / "Solo usuarios con correo @uttt.edu.mx o credencial oficial."
 - "PASO N DE 4"; mensajes de error del Paso 1 (§1.7)
 - "Jugadores clave del Paso 2": "Toca el mapa para seleccionar el punto de entrega", "14 rescatistas activos cerca", "Edificio B (Seleccionado)", "Mi salón habitual (Edif B - 302)", "Compañeros verificados con matrícula activa"
 - "Ahora" / "En 1 hora" / "Hoy más tarde" + sus descripciones
 - ¡Todos los textos viven hardcodeados en Composables (`strings.xml` solo tiene `app_name`); si se decide externalizar a recursos, deberá demostrarse 1:1 el mismo renderizado.
+- Actualización 2026-11-25 (Tarea 6, sin cambios de color/tipografía/espaciado): en Perfil, "Modo Solicitante" es una etiqueta estática (ya no un botón sin acción); "Próximamente" sustituye a "¡Activo!" y a "0 Activas"; "Sin teléfono registrado" y "Sin método de pago registrado" sustituyen los datos ficticios de teléfono/CLABE; "Aún sin entregas" sustituye a "Ver todas". WelcomeSuccess ya no promete activar el rol de Repartidor (se habilitará en una próxima actualización). El buscador de Pedidos filtra producto, aula y repartidor.
 
 ## 5. Recursos y assets
 
