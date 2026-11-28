@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -31,25 +29,9 @@ android {
     }
 
     buildTypes {
-        debug {
-            // ACCESO DE PRUEBA (sólo variante debug): valores tomados de
-            // local.properties (NO versionado). Si faltan, quedan vacíos y el
-            // acceso de prueba queda inactivo. Release NO define estos campos.
-            val localProps = Properties().apply {
-                val f = rootProject.file("local.properties")
-                if (f.exists()) f.inputStream().use { load(it) }
-            }
-            buildConfigField(
-                "String",
-                "DEV_TEST_EMAIL",
-                "\"${localProps.getProperty("DEV_TEST_EMAIL") ?: ""}\""
-            )
-            buildConfigField(
-                "String",
-                "DEV_TEST_PASSWORD",
-                "\"${localProps.getProperty("DEV_TEST_PASSWORD") ?: ""}\""
-            )
-        }
+        // NOTA: se eliminó el bloque `debug` con buildConfigField DEV_TEST_*:
+        // el acceso de prueba/bypass fue retirado; no existe ninguna llave
+        // alternativa de autenticación (sólo la API real).
         release {
             optimization {
                 enable = false

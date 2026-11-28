@@ -1,16 +1,30 @@
 package com.uttt.enverdelivery.app.ui.screens.auth
 
-// Validación local PROVISIONAL (FT-06): sólo vacíos y formatos básicos.
-// Las reglas definitivas las definirá el contrato del backend (pendiente);
-// aquí no se imponen restricciones de dominio inventadas.
+// Validación local de entrada (FT-06 + contrato de autenticación real):
+// formatos básicos, dominio institucional EXACTO del backend y longitud mínima
+// de contraseña. La validación final siempre la hace el servidor.
 object ValidacionEntrada {
     private val emailRegex = Regex("^[A-Za-z0-9+._-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
     private val telefonoRegex = Regex("^[0-9]{10}$")
+    private val dominioInstitucionalRegex =
+        Regex("^[A-Za-z0-9+._-]+@uttt\\.edu\\.mx$", RegexOption.IGNORE_CASE)
+
+    // Longitud mínima exigida por el contrato del registro (>= 12).
+    private const val LONGITUD_MINIMA_PASSWORD = 12
 
     fun noVacio(valor: String): Boolean = valor.isNotBlank()
 
     fun esEmailValido(email: String): Boolean =
         email.isNotBlank() && emailRegex.matches(email.trim())
+
+    // Dominio EXACTO exigido por el backend de registro: @uttt.edu.mx
+    // (case-insensitive; no se aceptan otros dominios "parecidos").
+    fun esEmailInstitucional(email: String): Boolean =
+        dominioInstitucionalRegex.matches(email.trim())
+
+    // Longitud mínima del contrato de registro.
+    fun esPasswordSegura(password: String): Boolean =
+        password.length >= LONGITUD_MINIMA_PASSWORD
 
     // Exactamente 10 dígitos (espacios/guiones intermedios ignorados). Regla de
     // INTERFAZ vigente (sustituye la provisional de 8-15); pendiente de

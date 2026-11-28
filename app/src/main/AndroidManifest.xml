@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- API real de autenticación (HTTPS): única razón de la conexión de red. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Declaración de hardware opcional (lint PermissionImplaysUnsupportedChromeOsHardware):
          la app pide CAMERA pero NO exige que el dispositivo tenga cámara física. -->

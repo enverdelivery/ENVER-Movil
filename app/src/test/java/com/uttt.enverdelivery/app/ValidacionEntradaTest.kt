@@ -65,4 +65,32 @@ class ValidacionEntradaTest {
         assertFalse(ValidacionEntrada.noVacio("   "))
         assertTrue(ValidacionEntrada.noVacio("Nombre"))
     }
+
+    // --- Dominio institucional EXACTO del contrato de registro ---
+    @Test
+    fun dominio_institucional_acepta_solo_uttt_edu_mx() {
+        assertTrue(ValidacionEntrada.esEmailInstitucional("alumno@uttt.edu.mx"))
+        // case-insensitive
+        assertTrue(ValidacionEntrada.esEmailInstitucional("ALUMNO@UTTT.EDU.MX"))
+    }
+
+    @Test
+    fun dominio_institucional_rechaza_otros_dominios() {
+        assertFalse(ValidacionEntrada.esEmailInstitucional("alumno@gmail.com"))
+        assertFalse(ValidacionEntrada.esEmailInstitucional("alumno@uttt.edu.mx.x"))
+        assertFalse(ValidacionEntrada.esEmailInstitucional("alumno@sub.uttt.edu.mx"))
+        assertFalse(ValidacionEntrada.esEmailInstitucional("alumno@uttt.edu"))
+        assertFalse(ValidacionEntrada.esEmailInstitucional("sin-arroba.uttt.edu.mx"))
+        assertFalse(ValidacionEntrada.esEmailInstitucional(""))
+    }
+
+    // --- Longitud mínima de contraseña (contrato: >= 12) ---
+    @Test
+    fun password_segura_exige_12_caracteres() {
+        assertTrue(ValidacionEntrada.esPasswordSegura("123456789012"))
+        assertTrue(ValidacionEntrada.esPasswordSegura("claveMuuyLarga123"))
+        assertFalse(ValidacionEntrada.esPasswordSegura("12345678901"))
+        assertFalse(ValidacionEntrada.esPasswordSegura(""))
+        assertFalse(ValidacionEntrada.esPasswordSegura("   "))
+    }
 }

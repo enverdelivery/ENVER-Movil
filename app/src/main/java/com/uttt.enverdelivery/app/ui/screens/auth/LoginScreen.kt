@@ -26,7 +26,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
-import com.uttt.enverdelivery.app.data.AuthRepositoryPendienteDeContrato
+import androidx.compose.ui.platform.LocalContext
+import com.uttt.enverdelivery.app.data.AuthGraph
 import kotlinx.coroutines.launch
 import com.uttt.enverdelivery.app.data.ResultadoAutenticacion
 import com.uttt.enverdelivery.app.ui.theme.EnverBackground
@@ -45,10 +46,13 @@ fun LoginScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var isPasswordVisible by remember { mutableStateOf(false) }
-    // FT-06: mensaje de estado (error local / error de integración pendiente).
+    // FT-06: mensaje de estado (error local / error del servidor).
     var mensajeEstado by remember { mutableStateOf("") }
+    // Bloqueo del botón mientras la solicitud está en curso.
+    var cargando by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val authRepository = remember { AuthRepositoryPendienteDeContrato() }
+    val contexto = LocalContext.current
+    val authRepository = remember { AuthGraph.repositorio(contexto) }
 
     Box(
         modifier = Modifier
@@ -153,7 +157,7 @@ fun LoginScreen(
                             color = Color(0xFF1E293B)
                         )
                         Text(
-                            text = "@campus.edu / @tec.mx",
+                            text = "@uttt.edu.mx",
                             fontSize = 10.sp,
                             color = EnverGreen,
                             fontWeight = FontWeight.SemiBold
@@ -167,7 +171,7 @@ fun LoginScreen(
                         onValueChange = { email = it },
                         placeholder = {
                             Text(
-                                "tu.matricula@campus.edu",
+                                "tu.matricula@uttt.edu.mx",
                                 color = Color(0xFF94A3B8),
                                 fontSize = 13.sp
                             )
@@ -258,11 +262,12 @@ fun LoginScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // BOTÓN PRINCIPAL: valida campos localmente y consulta el
-                    // repositorio (hoy: integración pendiente → error honesto;
-                    // sin navegación ni éxito simulado).
+                    // BOTÓN PRINCIPAL: valida campos localmente y llama a la API
+                    // real (POST /api/v1/auth/login). Sin bypasses ni éxito
+                    // simulado: la navegación ocurre sólo con respuesta 200.
                     Button(
                         onClick = {
+                            if (cargando) return@Button
                             mensajeEstado = when {
                                 !ValidacionEntrada.esEmailValido(email) ->
                                     "Escribe un correo electrónico válido."
@@ -271,34 +276,21 @@ fun LoginScreen(
                                 else -> ""
                             }
                             if (mensajeEstado.isEmpty()) {
-                                // Acceso de PRUEBA exclusivo de desarrollo (variante
-                                // debug; en release el stub devuelve false y no existe
-                                // bypass). Es una llave local para explorar la app,
-                                // NO una autenticación real contra el backend.
-                                if (com.uttt.enverdelivery.app.data.AccesoPruebaDebug.validar(
-                                        email.trim(), password
-                                    )
-                                ) {
-                                    mensajeEstado = ""
-                                    onLoginClick(email.trim(), password)
-                                } else {
-                                // Envío único por pulsación: se evalúa el estado actual;
-                                // cuando exista contrato se añadirá el bloqueo por
-                                // solicitud en curso con la llamada real.
+                                cargando = true
                                 scope.launch {
                                     val resultado =
                                         authRepository.iniciarSesion(email.trim(), password)
+                                    cargando = false
                                     if (resultado is ResultadoAutenticacion.Error) {
                                         mensajeEstado = resultado.mensaje
                                     } else {
-                                        // Exito real (futuro): se navegará vía onLoginClick.
                                         mensajeEstado = ""
                                         onLoginClick(email.trim(), password)
                                     }
                                 }
-                                }
                             }
                         },
+                        enabled = !cargando,
                         shape = RoundedCornerShape(25.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = EnverGreen),
                         modifier = Modifier
@@ -309,18 +301,28 @@ fun LoginScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
+                            if (cargando) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
                             Text(
-                                text = "Iniciar Sesión en ENVER",
+                                text = if (cargando) "Iniciando sesión…" else "Iniciar Sesión en ENVER",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "→", fontSize = 16.sp, color = Color.White)
+                            if (!cargando) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = "→", fontSize = 16.sp, color = Color.White)
+                            }
                         }
                     }
 
-                    // Mensaje de estado honesto (validación local / integración pendiente)
+                    // Mensaje de estado honesto (validación local / error del servidor)
                     if (mensajeEstado.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
