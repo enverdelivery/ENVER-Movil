@@ -74,7 +74,11 @@ object ModeracionTexto {
 
     /** Une secuencias de letras sueltas separadas («p u t o», «p.u.t.o») y normaliza cada palabra. */
     internal fun tokenizar(texto: String): List<String> {
-        val sinAcentos = Normalizer.normalize(texto.lowercase(), Normalizer.Form.NFD)
+        // DevSecOps Fase 3 (2026-12-07, hallazgo H20): NFKC antes de todo convierte
+        // ancho completo («ｐｕｔｏ»), alfanuméricos matemáticos («𝐩𝐮𝐭𝐨») y ligaduras
+        // a su forma básica; sin esto evadían el filtro. La lista PROHIBIDAS no cambia.
+        val compatible = Normalizer.normalize(texto, Normalizer.Form.NFKC)
+        val sinAcentos = Normalizer.normalize(compatible.lowercase(), Normalizer.Form.NFD)
             .replace(MARCAS, "")
         val crudas = sinAcentos.split(SEPARADORES).filter { it.isNotEmpty() }
         // Separadores internos: «p.u.t.o» → «puto». Los puntos finales se ignoran.
@@ -97,8 +101,23 @@ object ModeracionTexto {
         return unidas
     }
 
+    /**
+     * Homoglifos (H20): letras cirílicas/griegas que se ven o se leen como latinas
+     * («рuto» con р cirílica). Solo se aplican al comparar; el texto del usuario no
+     * se modifica. Un texto cirílico/griego legítimo no forma palabras de la lista.
+     */
+    private val HOMOGLIFOS = mapOf(
+        // cirílico
+        'а' to 'a', 'в' to 'b', 'е' to 'e', 'ё' to 'e', 'і' to 'i', 'ј' to 'j', 'к' to 'k',
+        'м' to 'm', 'н' to 'h', 'о' to 'o', 'р' to 'p', 'с' to 'c', 'т' to 't', 'у' to 'u',
+        'х' to 'x', 'ѕ' to 's', 'һ' to 'h', 'ԁ' to 'd', 'ӏ' to 'l', 'ԛ' to 'q', 'ԝ' to 'w',
+        // griego
+        'α' to 'a', 'β' to 'b', 'ε' to 'e', 'η' to 'n', 'ι' to 'i', 'κ' to 'k', 'ν' to 'v',
+        'ο' to 'o', 'ρ' to 'p', 'τ' to 't', 'υ' to 'u', 'χ' to 'x', 'ω' to 'w'
+    )
+
     private fun normalizarPalabra(p: String): String {
-        val sust = buildString { for (c in p) append(SUSTITUCIONES[c] ?: c) }
+        val sust = buildString { for (c in p) append(HOMOGLIFOS[c] ?: SUSTITUCIONES[c] ?: c) }
         val soloLetras = sust.filter { it.isLetter() || it == 'ñ' }
         return colapsar(soloLetras)
     }
