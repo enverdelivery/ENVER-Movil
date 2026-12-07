@@ -1,8 +1,456 @@
 # Memoria de ENVER
 
-> Regla de uso (constitución §A y AGENTS §1/§6): se lee al empezar cualquier tarea y se actualiza al terminar. Nunca datos sensibles. Máximo práctico: condensar; los detalles históricos viven en `docs/`.
+> Regla de uso (constitución §A y AGENTS §1/6): se lee al empezar cualquier tarea y se actualiza al terminar. Nunca datos sensibles. Máximo práctico: condensar; los detalles históricos viven en `docs/`.
+
+## 2026-12-06 — DEV recuperado; teléfono +52; prueba real en la app pendiente
+
+- Lecturas de la cuenta A en 200 desde las 03:12 (503 a las 03:10): la petición de Android no era el problema. Teléfono: `+521` pasa a `+52` (aprobado). **No inscribir la cuenta A** (opción B): esperar la cuenta nueva y un dispositivo seguro. `academic-v1` sigue solo en `src/debug` hasta confirmar el texto. Lista en `docs/RESCUER_DUAL_ROLE_READINESS.md` §11.
+
+## 2026-12-06 — DEV probado: login 200, lecturas 503
+
+- Diagnóstico para Backend sin llamadas nuevas: `docs/DEV_503_DIAGNOSTICO_BACKEND.md` (corrige: `rescuer-status` falló 4 veces). Prueba nueva: login 200 y perfil 503 conserva la sesión.
+
+- Login de la cuenta A: 200 conforme al contrato. `users/me` y `rescuer-status`: 503 repetido (login B/C también 503). **No se envió inscripción** ni se leyó el teléfono. Evidencia y `traceId` en el informe §10. Pendiente: que Backend estabilice DEV y reintentar una vez.
+- No ejecutar `connectedDebugAndroidTest` en el teléfono conectado: desinstala ENVER y sus datos.
+
+## 2026-12-06 — Teléfono obligatorio en el registro; DEV sin probar
+
+- Registro: teléfono obligatorio en pantalla y repositorio; 5xx ya no afirma que falló. `academic-v1` solo en `src/debug` (comunicado por Backend vía propietario, sin verificar).
+- **Evitar:** poner la versión en `src/main`: `debug` y `release` comparten URL (la de DEV según HANDOFF). Pruebas con DEV: pendientes, faltó la cuenta de prueba.
+- Observación: `+521` frente a `+52` sin decidir. [Detalle](docs/RESCUER_DUAL_ROLE_READINESS.md).
+
+## 2026-12-05 — Cierre de pendientes internos del alta
+
+- Corregido: el aviso «nueva solicitud» tras publicar dependía solo de la marca local `enGuardia`. Retirado el envío sin uso `inscribirRescatista`.
+- **Decisión (porqué):** HOME con marca local se conserva: plan FT-13 v1 lo permite y `false` también significa flag apagado; cerrarlo podría cortar una entrega. Decide Producto/Backend.
+- **Evitar:** usar la marca local para habilitar nada sin `true` del servidor en la sesión. `debug` y `release` comparten URL: una versión de DEV va solo en `src/debug`.
+- Evidencia: 566 pruebas / 61 suites / 0 fallos; lint 0 errores; sin DEV, dispositivo ni commits. Alta **sin validar de extremo a extremo**. [Detalle](docs/RESCUER_DUAL_ROLE_READINESS.md).
+
+## 2026-12-05 — Doble rol: auditoría de pendientes y preparación para DEV
+
+- En Android el alta es aditiva (misma sesión, sin `activarRol`, flujos de solicitante no leen la marca). En backend solo hay respaldo documental; sin verificar. [Estado, bloqueos, mensaje y pasos](docs/RESCUER_DUAL_ROLE_READINESS.md).
+- Diálogo de Perfil corregido (antes afirmaba catálogo «1» y reaceptación inexistente); la frase nueva espera visto bueno de Producto.
+- Evidencia: 563 pruebas / 61 suites / 0 fallos; lint 0 errores; androidTest solo compilado. Versión vacía; sin DEV, instalación ni commits. Alta **sin validar de extremo a extremo**.
+- Deuda: `UsersApi.inscribirRescatista` sin llamadores; textos «Rol Inicial: Repartidor» y «Modo Solicitante» fijo.
+
+## 2026-12-05 — Reglas del alta: fuente única en la app; falta solo la versión
+
+- **Decisión (encargo del propietario):** el texto consentido es el que muestra el paso 1 (`ReglaRepartidor`/`RescuerReglas`); nada de segunda copia en XML. Sustituye lo descrito en los informes de fase 2 y 3 sobre `enver_rescuer_rules_text` y sobre rellenarlo en depuración.
+- `rescuer_rules.xml` conserva solo la versión, vacía: sin ella no hay POST. `RescuerReglas.VERSION = 1` no es `rulesVersion`.
+- Versión y fecha aceptadas se guardan solo tras envío no rechazado y `GET true`. Cambiar el texto de las reglas rompe a propósito una huella en `ReglasCoherenciaTest`: reconfirmar versión.
+- Evidencia: gate con compilación de androidTest en verde; 560 pruebas / 61 suites / 0 fallos; lint 0 errores. UI instrumentada, dispositivo y DEV **no ejecutados**. Sin commits.
+- Pendiente: versión y validación del texto (Producto/Backend), flag DEV, tres 503, y el diálogo de Perfil que aún dice «Versión vigente del catálogo: 1».
+
+## 2026-12-05 — Fase 3: auditoría de causa raíz del alta (solo lectura)
+
+- El aviso «La inscripción aún no está disponible» persiste porque `rescuer_rules.xml` está vacío (también dentro del APK local `A8A7FDCDE6F1`): no se envía POST. Posible segunda barrera en servidor (tres 503 del 12-04, sin causa). [Informe](docs/RESCUER_ENROLLMENT_ROOT_CAUSE.md).
+- Pendiente: versión, texto y flag confirmados por Backend/Producto; hash del APK del teléfono antes de pulsar los botones finales. Propuesta sin implementar: valores solo en `app/src/debug/res/values`. Sin Gradle, DEV, cambios de código ni commits.
+
+## 2026-12-05 — Fase 2: inscripción de repartidor implementada en cliente (sin validar en DEV ni dispositivo)
+
+- **Autorización:** encargo escrito del propietario «Fase 2: corregir la inscripción real del repartidor sin alterar el diseño». Detalle en [implementación](docs/RESCUER_ENROLLMENT_IMPLEMENTATION.md); diagnóstico previo en [auditoría](docs/RESCUER_ENROLLMENT_AUDIT.md).
+- **Hecho:** el cliente de producción envía el alta solo con un par autorizado (`ReglasAlta`); teléfono editable (diálogo en el alta y en Perfil) con confirmación por lectura; Perfil lee fuera del hilo principal y «Activo»/guardia dependen de `rescuer-status = true`; sesión expirada va a Login; consentimiento y borrador del Paso 2 se conservan tras fallos recuperables; diagnóstico `EnverAlta` sin datos sensibles.
+- **Bloqueo vigente (D2):** `res/values/rescuer_rules.xml` está vacío a propósito; sin texto y versión de Producto/Backend no hay POST. Mecanismo de entrega por recurso: pendiente de aprobación.
+- **Decisiones (porqué):** teléfono en diálogo dentro del Paso 2 en vez de navegar a Perfil (no perder datos; desvía de FT-13 R2). `PATCH` con el transporte existente sin dependencias (D1 sin cerrar; sin prueba en Android). HOME sigue accesible con marca local para no perder entregas en curso; pendiente de Producto.
+- **Evidencia:** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --max-workers=2` → BUILD SUCCESSFUL (2m44s); 551 pruebas / 60 suites / 0 fallos; lint 0 errores, 54 advertencias. APK no instalado.
+- **No ejecutado:** instrumentadas, E2E, DEV, comparación visual. Los tres 503 siguen sin causa. Sin commits/push/PR.
+- **Errores a evitar:** la carpeta de pruebas es `app/src/test/java/com/uttt.enverdelivery/app` (carpeta con punto). El código de repartidor sigue sin seguimiento en Git.
+
+## 2026-12-05 — FT-13 · Finalizar el Paso 2 es la acción de inscripción
+
+- **Decisión del propietario en esta conversación:** finalizar el Paso 2 es la acción inequívoca de inscripción. Sustituye el cableado histórico del CTA separado «Enviar inscripción», sin añadir CTA ni pantalla de autorización. Los callbacks existentes «Completar tu perfil de repartidor» (con su validación habitual) y «Omitir por ahora» (sin datos bancarios) conectan a la misma finalización. `RescuerBankScreen`, sus campos y sus validaciones no se modificaron.
+- **Comportamiento:** el host controla el checkbox de `RescuerRulesScreen` en memoria por sesión y par de reglas. Desmarcado no avanza; marcado permite llegar al Paso 2 sin depender de D2. La flecha y el Back del Paso 2 conservan la marca al volver a reglas dentro del flujo; salir o rechazar la limpia. El checkbox no se persiste y el borrador bancario no se conserva entre pantallas. Sin reglas autorizadas, el aviso temporal aparece al finalizar el Paso 2 y se hacen **cero POST**. Con fixture autorizado, una sola acción protegida por guard: GET previo, un POST y GET posterior de confirmación.
+- **Evidencia local aportada:** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` → **BUILD SUCCESSFUL (3m31s)**; XML **536 pruebas / 59 suites / 0 fallos, errores u omisiones**, lint **0 errores** y `git diff --check` limpio. No se reejecutó Gradle en esta edición documental. [Archivos y evidencia T2.5](specs/FT-13-backend-20/tasks.md#finalizacion-del-paso-2-evidencia-t25). `visual-preservation` revisó solo estáticamente y señaló la diferencia frente al CTA histórico; la solicitud expresa del propietario no acredita equivalencia ni cierre visual. Sin DEV, instrumentación ni instalación.
+- **Pendiente D2:** Producto/Backend deben aportar el texto y la versión canónicos y confirmar cómo se entregarán en DEV. No se añadió mecanismo externo ni existe endpoint de reglas; C2 exige tanto `acceptedRules: true` como `rulesVersion`. El flag vigente no se probó y los tres 503 históricos no equivalen al aviso local. Véase la [auditoría §13.2](docs/INTEGRACION_BACKEND_AUDIT.md#132-alta-de-rescatista-finalizacion-del-paso-2). Sin firma de Fase C ni cierre de FT-13.
+
+## 2026-12-05 — FT-13 · Alta de rescatista: bloqueo antes del POST (histórico)
+
+- **Hecho en esa revisión:** sin fixture, `RescuerFlowHost` mostraba el aviso al intentar aceptar las reglas, antes de cualquier POST de alta. El aviso ahora se muestra al finalizar el Paso 2 (véase arriba). `AuthGraph` compone un `UsersApi` normal sin proveedor D2 y `AltaRescatista` no admite consentimiento con ese cliente. C2 no ofrece catálogo y `academic-v1` es solo un ejemplo. Un `GET rescuer-status` con `false` no distingue si existe un grant o si el flag está apagado. El aviso local no es evidencia de otro 503; véanse el [diagnóstico y el reporte histórico](docs/INTEGRACION_BACKEND_AUDIT.md#131-alta-de-rescatista-bloqueo-antes-del-post).
+- **Cambios registrados en [T2.4](specs/FT-13-backend-20/tasks.md#evidencia-t24) y [T2.5](specs/FT-13-backend-20/tasks.md#evidencia-t25):** el método heredado de `UsersApi`, sin consumidores productivos, exige versión explícita y comparte la validación ASCII. Si un POST ambiguo se concilia con GET `false`, `AltaRescatista` conserva el problema normalizado y el host muestra su mensaje seguro sin cambiar `false`.
+- **Gate aportado:** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` → **BUILD SUCCESSFUL (4m4s)**, **535 pruebas / 59 suites / 0 fallos, errores u omisiones**, lint **0 errores**. [SHA-256 del APK parcial](specs/FT-13-backend-20/tasks.md#evidencia-t25); no es el final ni se instaló. No se reejecutó el gate en esta actualización documental.
+- **Pendiente:** PATCH T1.1/T1.2 no implementado (D1). Producto/Backend deben confirmar texto canónico, versión y mecanismo de entrega para DEV (D2); Backend/Infra debe confirmar flag y versión efectiva por instancia, origen y logs de los tres 503 históricos y, con QA, un escenario de canario con fixture autorizado. D4: correlación solo en loopback. Sin dispositivos ADB ni acceso autorizado a logs del backend; `/health` público 200 solo acredita liveness. No hubo nuevo POST real, aceptación visual humana ni cierre de FT-13 o Fase C.
+
+## 2026-12-05 — FT-13 · T7.3, evidencia parcial sin cierre
+
+- **Decisión del propietario:** «Mantener alcance actual». No se autorizó sumar `OrdersRepository.kt` ni `MainScaffold.kt` a [T6.1](specs/FT-13-backend-20/tasks.md#evidencia-t61); no hubo más cambios funcionales. T6.1–T6.3 permanecen abiertas.
+- **Verificación directa del agente principal:** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` → **BUILD SUCCESSFUL (24s)**, XML **532 pruebas / 59 suites / 0 fallos, errores u omisiones**, lint **0 errores**. [SHA-256 y ruta del APK parcial](specs/FT-13-backend-20/tasks.md#evidencia-t71); no es el APK final ni se instaló. Preservación solo estática; sin aceptación visual humana ni commits.
+- **Evidencia recuperada:** [T3.1](specs/FT-13-backend-20/tasks.md#evidencia-t31), **35 JVM dirigidas** y revisión visual humana pendiente; [T3.2](specs/FT-13-backend-20/tasks.md#evidencia-t32), **96 dirigidas / 487 en suite completa**, lint **0 errores**, cancelación de producción intacta.
+- **Bloqueos y deuda:** [T0.1/D1](specs/FT-13-backend-20/tasks.md#evidencia-t01) evaluó OkHttp 5.1.0 en papel; no se seleccionó dependencia y P sigue bloqueado. Antes de cambiar build faltan revisión de compatibilidad efectiva con Gradle, revisión de seguridad y autorización separada. El wire PATCH tampoco se ha demostrado. D2 sin texto/versión confirmados y D4 sin formato/canal de correlación confirmados. Los [tres 503 históricos y su reporte](docs/INTEGRACION_BACKEND_AUDIT.md#reporte-para-backendinfra--enrollment-503-en-dev) siguen vigentes, sin causa interna ni nueva solicitud DEV. [Auditoría §13](docs/INTEGRACION_BACKEND_AUDIT.md#13-ft-13-verificacion-parcial): ronda física, Fase C y FT-13 sin cierre.
+
+## 2026-12-05 — FT-13 · T6.1 bloqueada por alcance (hallazgo inicial)
+
+- [T6.1](specs/FT-13-backend-20/tasks.md#evidencia-t61): el éxito de publicación conserva solo el ID en `OrdersRepository.kt:24–25,180–184` y `MainScaffold.kt:177–195` lo usa para crear el pedido publicado. Ambos archivos están fuera de la lista firmada de T6.1. Android/propietario: revisar y aprobar su inclusión, limitada a la proyección confirmada; no suplirla con una URL de feed ni una lectura extra.
+- **Evidencia:** inspección estática y línea base dirigida **52 JVM / 3 suites / 0 fallos**. Sin cambio funcional, hardware, instalación ni commits. T6.1 queda sin marcar; no se avanzaron otras tareas.
+
+## 2026-12-05 — FT-13 · T5.3 verificada localmente
+
+- [T5.3](specs/FT-13-backend-20/tasks.md#evidencia-t53): el Paso 4 conserva captura y borrador en fallo; omitir foto exige una acción expresa. La intención en memoria sobrevive al cambio de sección y no se sustituye mientras sea incierta. Reenvío y lectura usan acciones distintas de T5.2; solo confirmación vigente limpia y activa el éxito y los efectos existentes.
+- **Evidencia:** 26 JVM dirigidas; gate completo **532 / 59 / 0**, Debug ensamblado y lint **0 errores**. Preservación solo estática; sin hardware, instalación, DEV ni commits. Pendiente aceptación visual humana; T6.x y Fase C no avanzadas.
+- **Límite preexistente:** `OrdersRepository.Publicacion.publicar` no entrega a UI el plazo de un fallo de subida. Android/Backend: revisar su propagación en un cambio de datos autorizado; en T5.3 el plazo disponible solo rige creación/recuperación incierta.
+
+## 2026-12-05 — FT-13 · T5.2 verificada localmente
+
+- [T5.2](specs/FT-13-backend-20/tasks.md#evidencia-t52): la creación congela UUID y JSON UTF-8 una vez. Solo adjunta el UUID del PUT confirmado con la sesión vigente, o lo omite por elección explícita en el nuevo flujo. Sin ID fiable, un solo reenvío explícito con misma clave, bytes y SHA-256; con ID, solo lectura de detalle y titularidad. Conflicto y cancelación no autorizan otra escritura.
+- **Evidencia:** 22 JVM dirigidas, **528 pruebas / 59 suites / 0 fallos** en el gate completo, Debug compilado y lint **0 errores**. Sin hardware, DEV, instalación ni commits. T5.3 no iniciada: los [parámetros del cableado futuro](specs/FT-13-backend-20/tasks.md#evidencia-t52) incluyen retener la instancia por flujo/sesión y separar reenvío y conciliación. La entrada heredada sigue sin adjuntar, sin ofrecer esas acciones.
+
+## 2026-12-05 — FT-13 · T5.1 implementada; lint posterior ejecutado por el agente principal
+
+- [T5.1](specs/FT-13-backend-20/tasks.md#evidencia-t51): foto JPEG/PNG congelada mediante lectura acotada; reserva 201 y PUT binario al mismo origen, sin redirects, ligados a la sesión. Solo un 200 completo para el mismo UUID confirma. Retirado el cliente multipart sin consumidores de producción; se mantienen intactos creación de pedido, wizard y captura. T5.2/T5.3 no iniciadas.
+- **Evidencia:** 43 JVM dirigidas, incluidas pruebas wire de bytes/cabeceras, origen y autorización; suite completa **527/59/0**, Debug ensamblado. Lint agotó el tiempo en la pasada inicial; antes de T5.2 el **agente principal**, no el propietario, ejecutó el lint posterior: `BUILD SUCCESSFUL` en **6m24s**. Sin hardware, DEV ni commits.
+
+## 2026-12-05 — FT-13 · T4.3 verificada localmente
+
+- [T4.3](specs/FT-13-backend-20/tasks.md#evidencia-t43): un nombre nuevo no blanco prevalece; si falta, solo se conserva el último válido del mismo ID y generación en el detalle visible del repartidor. No se recupera del store ni se usa como identidad. Un ID inesperado o un resultado tardío no actualizan el detalle ni el store, incluso tras re-login con la misma credencial.
+- **Evidencia:** respaldo privado SHA-256 de los 10 archivos; 91 pruebas dirigidas, **517 JVM / 58 suites / 0 fallos** en corrida completa, Debug compilado y lint sin errores. Preservación solo estática; sin hardware, DEV ni commits. Aceptación visual humana pendiente. El `runBlocking` preexistente de `RescuerPedidoFlowHost.kt` queda para una revisión de concurrencia autorizada de Android; no se cambió la cadencia de polling.
+
+## 2026-12-05 — FT-13 · T4.2 verificada localmente
+
+- [T4.2](specs/FT-13-backend-20/tasks.md#evidencia-t42): el UUID de entrega controla resolución y ack; el UUID de pedido solo identifica el destino. Se comprueban entrega y sesión antes de cada GET y al aplicar; `mine` acredita titularidad y `assigned-to-me` acredita asignación si corresponde. El fallo no mantiene el detalle anterior ni sustituye el error del feed/lista. Queda separado el refresh heredado (`consultarEstado` y `PedidoFlowHost`); no se cambió su comportamiento ni se avanzó T4.3.
+- **Evidencia:** 48 JVM dirigidas, incluida regresión de dedup sin editar y wire loopback sintético; 512 JVM frescas en 58 suites sin fallos, Debug compilado y lint con 0 errores. Preservación §9 solo estática; sin hardware, DEV, emisor, instalación ni firma visual humana.
+
+## 2026-12-05 — FT-13 · T4.1 verificada localmente
+
+- [T4.1](specs/FT-13-backend-20/tasks.md#evidencia-t41): `MainActivity` conserva solo la última entrega de la generación vigente y confirma por ID de evento, no de pedido. Un toque repetido tiene su propia identidad. La retención en memoria durante cambios de configuración evita releer el `Intent` consumido, sin serializar datos. Sin emisor ni dedup modificados.
+- **Evidencia:** 8 JVM dirigidas; 501 JVM en 58 suites sin fallos, Debug compilado y lint con 0 errores. Preservación solo estática, sin hardware ni DEV. **Pendiente para Android en T4.2:** propagar el evento al resolver, cuya clave hoy sigue siendo `orderId`, y probar resolución de toques solapados, visibilidad y descarte de resultados tardíos. Esta pasada no modifica ese resolver.
+
+## 2026-12-05 — FT-13 · T3.3 verificada localmente
+
+- [T3.3](specs/FT-13-backend-20/tasks.md#evidencia-t33): tras verificar por `mine` que el pedido es propio y sigue publicado, cada repetición explícita de una intención pendiente usa el mismo UUID y payload normalizado en la sesión vigente. Un conflicto no genera otra clave; un 200 válido del mismo pedido aporta el total, nunca se lo simula con el delta.
+- **Evidencia:** 27 JVM dirigidas (incluido loopback), 493 JVM completas en 57 suites sin fallos, Debug compilado y lint sin errores. Preservación solo estática: mismo diálogo, CTA, Back y cancelación; sin hardware, DEV ni commits. Pendiente validación visual humana. Android: el `runBlocking` preexistente de `PedidoFlowHost.kt` se deja para un cambio de concurrencia autorizado, no se corrige en T3.3.
+
+## 2026-12-05 — FT-13 · Estado inicial de T2.5 (histórico)
+
+- [T2.1](specs/FT-13-backend-20/tasks.md#evidencia-t21): contexto por generación de sesión y protección frente a resultados tardíos; **31 pruebas dirigidas**, según el informe previo.
+- [T2.3](specs/FT-13-backend-20/tasks.md#evidencia-t23) cerrada técnicamente: fixture HTTP loopback del mismo origen (puerto incluido), sin proxy ni redirecciones; el fallback de correlación exige un `application/problem+json` contractual. **52 pruebas dirigidas** según el informe previo. Los cuatro fallos históricos de login se resolvieron en `AuthRepository.kt`: los repositorios alternativos ya no usan un cliente DEV implícito; `AuthGraph` sigue inyectando `usersApi::me`. No se retiró ninguna aserción.
+- [T2.5](specs/FT-13-backend-20/tasks.md#evidencia-t25): implementación observada y retocada. Guardas de sesión y de operación en curso, verificación por GET y errores diferenciados; sin D2 no se envía el alta real ni se avanza si el consentimiento se rechaza. En esa revisión, la banca daba paso a «Enviar inscripción», CTA separado sustituido después a petición del propietario. La instancia de alta se elevó a `MainScaffold` para conservar la espera al salir y volver al flujo en la misma sesión.
+- **Gate hasta este punto:** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --max-workers=2` → **BUILD SUCCESSFUL (3m8s)** tras los cambios del host, según el informe. La suite completa del gate inmediatamente anterior, con las mismas pruebas, registró **470 pruebas / 56 suites / 0 fallos**, y lint **0 errores**. Es el resultado de referencia esperado para el último gate, no un recuento leído nuevamente en él.
+- **Pendientes:** aceptación visual humana e instrumentación de T2.5; T0 y T1 siguen sin cerrar. Solicitar a Backend, con Producto donde aplique, la configuración autorizada D2 (par texto/versión y su entrega en DEV) y D4 (hosts y política de imágenes, formato y canal restringido de correlación). Es coordinación de prerrequisitos, no una solicitud de prueba física ahora. Fase C sin firma; sin cierre de FT-13 ni APK final identificado.
+
+## 2026-12-04 — FT-13 · T2.4 verificada con fixture loopback (histórico)
+
+- `AltaRescatista` expone verificación al abrir, consentimiento ligado a par/sesión, inscripción expresa y conciliación de una sola lectura. El POST no confirma: solo GET 200 con booleano `true` vigente; un estado desconocido bloquea nueva escritura. Antes del POST se verifica E.164 del titular en un GET de perfil 200. Sin cambios de host, UI ni Keystore.
+- [API y evidencia T2.4](specs/FT-13-backend-20/tasks.md#evidencia-t24): copia previa verificada, Debug compilado, **40/40** pruebas dirigidas y lint **0 errores**. El par nuevo existe solo en pruebas. En esa pasada no hubo ejecución contra DEV, suite completa ni hardware.
+
+## 2026-12-04 — FT-13 · T2.3, primera verificación (histórico)
+
+- El fixture de correlación solo conecta directamente a su origen HTTP loopback (incluido el puerto), sin proxy ni redirects. El fallback no lee `traceId` de un JSON genérico: exige un único `application/problem+json` y un cuerpo contractual completo. Correlación desactivada por defecto, sin divulgación ni cierre de D4.
+- [Evidencia T2.3](specs/FT-13-backend-20/tasks.md#evidencia-t23): `assembleDebug` completó, **52/52** pruebas dirigidas y lint de cierre con **0 errores**. La suite completa registró **453 pruebas en 55 suites y 4 fallos**. No se instaló el APK ni se avanzó T2.4 u otra tarea.
+- **Hallazgo de esa pasada:** cuatro escenarios de login exitoso en `AuthApiIntegrationTest.kt` fallaron por la lectura de perfil post-login no aislada. No se atribuyó el fallo a un HTTP concreto ni se modificó autenticación en esa pasada; la resolución posterior consta arriba.
+
+## 2026-12-04 — FT-13 · T2.2 verificada
+
+- Se conservó el trabajo parcial no rastreado; la base FT-13 separa HTTP recibido de lectura de body, filtra códigos por operación y expone la espera monotónica D3 sin autorizar escrituras. Se preservó la API FT-12 y se probó que un 200 también conserva el plazo para un GET de confirmación.
+- [Registro y matriz T2.2](specs/FT-13-backend-20/tasks.md#evidencia-t22): build Debug correcto, 40 pruebas JVM en 3 suites sin fallos, lint sin errores. Sin instalación ni verificación física; no es el gate final ni firma Fase C. T2.3 (correlación/D4) y T2.4 (POST→GET con fixture) no avanzadas. No interpretar un `Ok` de transporte como confirmación de alta ni recrear una recuperación cuyo GET ya falló.
+
+## FT-13 — Fase A firmada; revisión del plan v1 (histórico)
+
+- 2026-12-04: aprobación expresa del propietario de [FT-13 spec v1](specs/FT-13-backend-20/spec.md#14-aprobación-humana), registrada en `CHECKLIST_PR.md` §12. [Plan técnico v1](specs/FT-13-backend-20/plan.md) listo para revisión: perfil y alta, accept, aviso/nombre, subida/publicación e imágenes. Se mantienen indemnes los flujos de cancelación, cámara y permisos.
+- **Siguiente gate:** aprobación explícita del plan v1 (AGENTS §3 paso 6); solo después se redactan las tareas concretas y se pide la aprobación de sus límites (paso 8). D1 (cliente PATCH verificable, dependencia separada) y D2 (texto/versión DEV) quedan delimitadas en el plan. No se cambió código ni se ejecutó un nuevo gate; la última evidencia JVM pertenece a la línea base. Ronda Oppo/Samsung solo sobre el futuro APK final.
+
+## FT-13 — Preparación de Fase A y nueva línea base
+
+- El propietario volvió a ver el mensaje genérico de alta; sin nueva traza HTTP. Última evidencia autenticada: tres 503 históricos del Oppo. Ver [seguimiento y reporte](docs/INTEGRACION_BACKEND_AUDIT.md#seguimiento-ft-13-antes-de-aprobación).
+- Build, suite JVM existente (422/55/0) y lint (0 errores) verificados de nuevo. Pendientes diferenciados: fixture 201 de Enrollment frente a 200 contratado; PATCH efectivo no demostrado; correlación descartada por el transporte; reentrega del mismo aviso. La aprobación humana de [FT-13 §14](specs/FT-13-backend-20/spec.md#14-aprobación-humana) es el siguiente paso formal. La única ronda física del propietario queda para el APK final, después de implementar.
+
+## 2026-12-04 — Auditoría integral FT-12 P0–P10 (solo documentación)
+
+- **Revisión propuesta:** [FT-13 Backend 2.0](specs/FT-13-backend-20/spec.md), borrador pendiente de aprobación humana; no hay implementación en esta pasada. Reejecución JVM `:app:testDebugUnitTest --rerun --max-workers=2` → **BUILD SUCCESSFUL (16s)**.
+
+- **Estado y evidencia:** [auditoría §12](docs/INTEGRACION_BACKEND_AUDIT.md#12-auditoría-integral-ft-12-p0p10). Solo Oppo en ADB; APK instalado distinto al local, sin instalación. Tres enrollment 503 tras lecturas de perfil 200; sin body, causa, status posterior ni logs Samsung confirmados. `/health` 200 solo liveness. Gate principal **BUILD SUCCESSFUL (12s)**, unitario **UP-TO-DATE**, XML previos **422/55/0**, lint **0 errores**. No hubo nuevas pruebas.
+- **Criterio de lectura:** usar el catálogo 2.0 para estados (CLABE de pedido `E2E_PENDING`) y la auditoría como referencia Android. El `PUT` raw autenticado de media ya regía en el catálogo anterior; multipart/S3 de la guía y registros antiguos son históricos. No asumir `academic-v1` en runtime, derechos por `activeRole`, origen FCM de un aviso ni equivalencia entre código actual y APK físico.
+- **Deuda abierta:** diagnóstico backend de los 503; en Android, reconciliar alta por status, manejo de errores/cooldown, edición de teléfono y media/render. Verificar gate `accept`, tap frío/caliente y `requesterName` tras refresh en hardware identificado; FCM y CLABE por pedido no validados. Revisar spec → plan → tasks según AGENTS §3 antes de implementar; sin firma ni cierre de producción.
 
 ---
+
+---
+
+---
+
+## 2026-12-04 — FT-12, slice P0–P4: alta, aviso local y nombre del solicitante
+
+- **P0 · Alta:** antes el CTA de bienvenida enviaba el enrollment y un error al consultar el perfil podía devolver a primera visita. Ahora `RescuerFlowHost` distingue teléfono ausente en un perfil leído de teléfono no verificado por fallo de consulta. El `POST /users/me/rescuer-enrollment` va antes de bienvenida; solo `Ok` con `rescuerEnabled=true` confirma el alta, la persiste por cuenta y muestra la bienvenida. El CTA solo navega a Home. Al reabrir, `GET /users/me/rescuer-status` con `true` recupera el alta aunque falte la marca local; esa marca no concede permiso para `accept`.
+- **P1 · Aviso local:** `SolicitudNotifier` pasa `orderId` y rol `rescuer` en un `PendingIntent` con URI única por pedido. `MainScaffold` no consume el ID al cambiar de modo; si aún hay onboarding, queda pendiente hasta Home. `RescuerHomeScreen` consulta `GET /orders/{id}` sin depender del feed, valida el ID y, para pedidos no publicados que se puedan abrir, comprueba la asignación a la cuenta. El error del aviso se muestra separado del error del feed.
+- **P2 · Nombre real:** `OrderDetail.requesterName` llega al modelo compartido y al repartidor. En el refresh se conserva el nombre anterior solo si el detalle no trae nombre y es el mismo ID; un nombre nuevo del servidor tiene prioridad.
+- **P3 · Gate ejecutado:** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --max-workers=2` → **BUILD SUCCESSFUL (3m55s)**. Los intentos con límites de 300 y 360 s expiraron; la corrida final sí completó. XML: **422 pruebas, 55 suites, 0 fallos/errores/saltos**; lint: **0 errores**. `OrdersApiContractTest` (caso nuevo) y `PedidoDetalleSolicitanteMapperTest` (+8 casos netos entre ambos); dedup y contrato `UsersApi` ya existentes. Evidencia y rutas en [auditoría §11D](docs/INTEGRACION_BACKEND_AUDIT.md#11d-ft-12-slice-p0p4-alta-aviso-local-y-nombre-del-solicitante).
+- **P4 · Revisión visual estática realizada:** paso bancario, bienvenida, Home y detalle de repartidor. `docs/ENVER_UI_BASELINE.md` no inventaría los frames de repartidor; no se tomaron capturas. No se ejecutaron pruebas instrumentadas ni E2E para este slice.
+- **Pendiente físico y de revisión humana:** Oppo (solicitante) → Samsung (repartidor); solo un dispositivo en ADB. Confirmar cuenta Samsung y flag de backend, respuesta `200` con `rescuerEnabled=true`, recuperación al reabrir, tap del aviso en frío/caliente y nombre real en detalle y tras refresh. Sin firma humana, commits, push ni PR. Esta pasada solo documenta: no modifica código.
+
+### Deuda fuera del slice P0–P4 (no corregida)
+
+- **Edición de teléfono:** `PerfilScreen.kt` no ofrece editar el teléfono. Pendiente separado de producto/Android: definir y verificar un flujo de edición; no indicar al usuario que ya puede editarlo desde Perfil.
+- **Polling preexistente:** `RescuerHomeScreen.kt:187–235,294–314` mantiene activo el polling del feed al abrir un detalle interno. Pendiente de Android: revisar el ciclo de vida en un slice separado.
+- **Error preexistente de push `requester`:** `MainScaffold.kt:119–126` deja la selección anterior si falla la reconsulta; el detalle previo puede ocultar el error. Pendiente de Android: definir el manejo y cubrir la regresión por separado.
+
+---
+
+## 2026-12-04 (P0 aceptación + P1 latencia notificación): elegibilidad, mensaje único, feed en paralelo
+
+- **Alcance:** diagnóstico y fix del bloqueo «Tomar este rescate» (mensaje duplicado + accept nunca completado) y optimización de latencia del aviso de feed. Sin commits/push/PR. Sin simular aceptaciones ni inventar endpoints.
+- **P0 causa raíz (trazada, no supuesta):**
+  1. **Mensaje duplicado:** el mismo texto de elegibilidad se renderizaba dos veces — estado estático en `RescuerDetallePedidoScreen` (gate `!puedeAceptar`) **y** `mensajeError` que el host asignaba al tocar el botón cuando `rescuerHabilitado != true`.
+  2. **Accept nunca se invocaba:** gate en `RescuerPedidoFlowHost.onAceptar` bloqueaba `repo.aceptar()` cuando la elegibilidad era `null` (desconocida: status falló/red/503 o no se reconsultó) o `false`; el botón seguía **habilitado** → toque → error → toque → mismo error, sin HTTP.
+  3. **`null` se congelaba:** `rescuer-status` se consultaba una sola vez al entrar a `RescuerFlowHost`; Error/Red → `null` sin reintento; Home solo ofrecía re-enroll cuando `false`, no recheck cuando `null`.
+- **P0 fix (sin bypass de elegibilidad):**
+  - `ElegibilidadAceptar` (lógica pura JVM): `decidir` true→Aceptar / false→Deshabilitado / null→Reconsultar; `botonHabilitado`; `mensajeElegibilidad` **fuente única**; `mensajeOperacionVisible` oculta el duplicado.
+  - Detalle: botón **deshabilitado** solo si el servidor confirmó `false` (o DEMO aparte); `null` deja el botón activo para **reconsultar** `GET /users/me/rescuer-status` y solo acepta si el servidor devuelve `true`.
+  - `RescuerPedidoFlowHost.reconsultarElegibilidad` actualiza estado local + callback `onElegibilidadActualizada` al padre (badge Home).
+  - Home: `null` → «Revisar elegibilidad» (solo status); `false` → «Reintentar inscripción» (enrollment §14).
+  - `false` y `null` con mensajes **distintos** (no confundir deshabilitado con desconocido).
+- **Condición Samsung vs contrato (§23/§14):** para aceptar el servidor exige `rescuerEnabled=true` en `rescuer-status`; enrollment necesita teléfono + `acceptedRules:true` + `rulesVersion`; flag del backend apagado → enrollment 503 / status `false` / accept 403. Si la cuenta Samsung no tiene `true` en el servidor, el fix **no** fuerza accept (correcto); el usuario debe completar teléfono/inscripción o el propietario habilitar el flag.
+- **P1 latencia (traza real, sin FCM):** solo existen (a) **avisos locales** vía polling del feed en `RescuerHomeScreen` (5 s) + `SolicitudNotifier`, y (b) FCM **bloqueado** (sin `google-services.json`, sin endpoint de registro, sin emisor en contrato). Latencia observada 10–15 s = espera de ciclo de polling + latencia de red del servidor; el emisor backend no es observable desde el cliente.
+- **P1 optimización en arquitectura real:** las dos lecturas del feed (`GET /orders` + `GET /orders/assigned-to-me`) ahora corren **en paralelo** (`async`): el tiempo de ciclo pasa de `5 s + T1 + T2` a `5 s + max(T1,T2)` **sin** cambiar el intervalo (que exigiría medición en dispositivo). Dedup, baseline y deep-link intactos. **No** se inventó push ni se bajó el intervalo sin evidencia.
+- **Gates reales 2026-12-04 (P0–P3):** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` → **BUILD SUCCESSFUL — 414 tests / 0 failures / 54 suites · lint 0 errors** (+6 de `ElegibilidadAceptarTest`).
+- **Pendiente / deuda (NO aprobado):** prueba física Oppo→Samsung del accept corregido; confirmar en dispositivo que la cuenta Samsung tiene `rescuerEnabled=true`; medición de latencia antes/después del paralelismo en hardware; push FCM (mismos bloqueos); T7.2; sin commits/push/PR.
+
+---
+
+## 2026-12-04 (cierre P5–P8 + contrato nuevo): 503/backoff, permisos contextuales, recompensa restaurada, CAPEND limpio
+
+- **Alcance:** verificación P5/P6/P8 sin cambio de comportamiento; P7 = restaurar botón «Aumentar recompensa» (el contrato nuevo **sí** documenta `POST /orders/{id}/increase-reward`) + limpiar comentarios CAPEND obsoletos en `src/main` (grep CAPEND = 0). Sin commits/push/PR.
+- **P5 503 espera (verificado, sin código nuevo):** backoff progresivo 3→6→12→24→60 s en `PedidoFlowHost` (`fallosEspera`); error conserva último `pedido`; `mensajeDeProblema` INDISPONIBLE/SERVIDOR sin HTTP; `ProblemasHttp` 503→INDISPONIBLE; `EnverHttp` parsea `Retry-After`. Tests: `ProblemasHttpTest`, `EnverHttpWireTest`, `OrdersApiContractTest` (cancel 503). Sin test unitario del progreso del backoff (lógica en `LaunchedEffect` de Composable).
+- **P6 permisos contextuales (verificado, sin código nuevo):** ubicación solo al interactuar con el mapa (`CreateOrderStep2Screen`); cámara solo al tomar foto (`CreateOrderFlowScreen`); POST_NOTIFICATIONS solo al activar «En guardia» en API 33+ (`RescuerHomeScreen` / `SolicitudNotifier`); denegación manejada sin crashear.
+- **P8 cancelación (verificado, sin código nuevo):** `LogicaCancelacionTest`, `OrdersApiContractTest` (POST sin body, 409/503/401/red/id vacío), `FlujoCompletoCicloTest` (ambos roles), `CancelacionRepartidorTest` (5 motivos, validación, etapas).
+- **P7 recompensa restaurada:** contrato vivo §Rewards `POST /orders/{id}/increase-reward` → API ya cableada (`DeliveryApi.aumentarRecompensa` + `ApiPedidoSolicitanteRepository` + tests en `Aceptar403YRecompensaTest`). UI: botón «Aumentar recompensa» + diálogo de incremento en `EsperaPublicacionScreen`; callback `onAumentarRecompensa` en `PedidoFlowHost` (Ok → `refrescar`; Error/SinContrato → copy funcional). Comentarios CAPEND corregidos en `RescuerRepository`, `RescuerModels`, `RescuerOrderDetailScreen`, `PerfilScreen`, `RescuerEstadoTest`.
+- **Gates reales 2026-12-04 (cierre P5–P8):** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` → **BUILD SUCCESSFUL — 408 tests / 0 failures / 53 suites · lint 0 errors** (warnings preexistentes: ApplySharedPref en Keystore*, deprecación Icons/AGP).
+- **P9 (matriz 16 áreas):** texto oficial ausente → **matriz DERIVADA** del inventario del contrato en `docs/MATRIZ_16_AREAS_PRUEBAS_DERIVADA.md` (etiqueta explícita; no se inventa lista ajena; si llega la oficial prevalece).
+- **Pendiente / deuda (NO aprobado):** pruebas físicas Oppo/Samsung de esta tanda; E2E aceptación con cuenta `rescuerEnabled=true`; 503 backend intermitente; push FCM (sin google-services.json/emisor); T7.2 matriz 26 preguntas; matriz oficial 16 áreas si el propietario la reenvía (hoy hay la derivada); Fase C CHECKLIST; sin commits/push/PR.
+
+### Lista de pruebas físicas (Oppo = solicitante · Samsung = rescatista)
+
+| # | Dispositivo | Qué probar | Esperado |
+|---|---|---|---|
+| 1 | Ambos | Abrir app con sesión + tap notificación | Entra a Home (no Welcome/Login); no pierde sesión |
+| 2 | Samsung | Abrir feed con pedidos históricos en feed | **No** notifica todos los históricos al primer load |
+| 3 | Samsung | Pedido nuevo publicado (Oppo) con en guardia | 1 aviso «Nueva solicitud disponible» (sin DEMO); tap → modo repartidor |
+| 4 | Samsung | Reintentar aviso del mismo id / reiniciar app | No duplica (dedup persistente) |
+| 5 | Samsung | Aceptar pedido con cuenta NO habilitada | «Tu cuenta todavía no está habilitada…» sin HTTP/rescuerEnabled |
+| 6 | Samsung | Aceptar con cuenta habilitada (si backend lo permite) | Aceptación real o 403 con copy funcional |
+| 7 | Oppo | Espera de publicación con 503 intermitente | Conserva último estado; copy «No pudimos actualizar…»; reintenta con backoff |
+| 8 | Oppo | Espera: botón «Aumentar recompensa» | Aparece; incremento > 0 → total actualiza (o copy honesto de error); sin jerga HTTP |
+| 9 | Oppo | Paso 2 del mapa | Sin centrar en Monterrey; ubicación dispositivo o manual |
+| 10 | Ambos | Sin DEMO visible | Sin «(DEMO)»/«Modo DEMO»/«publicación simulada» en flujo con sesión |
+
+---
+
+## 2026-12-04 (auditoría correctiva post-pruebas físicas): DEMO, recompensa, 503, notificaciones, mensajes *(histórico — superado en parte por §cierre P5–P8 arriba)*
+
+- **Alcance:** corrección Android de errores reales observados en Oppo (solicitante) / Samsung (rescatista); sin commits/push/PR. Prioridad del propietario: DEMO+jerga → notificaciones/sesión → aceptación/permisos → 503 espera → recompensa → tests/docs.
+- **DEMO fuera de producción:**
+  - `AuthGraph.pedidoSolicitanteRepo` **siempre** devuelve el repo API (sin sesión → error honesto de sesión); el repo DEMO solo vía `pedidoSolicitanteRepoDemo` (tests). `rescuerFeed` arranca con `esBuildDemo=false`.
+  - `SolicitudNotifier`: canal/título/descripción sin etiquetas DEMO («Nueva solicitud disponible», «Solicitudes nuevas»). Copy DEMO restante en UI solo detrás de `esDemo` (tests) o comentado.
+  - Reputación: textos «modelo DEMO» → «Aún no se calcula automáticamente…».
+- **Recompensa +$10 eliminada de UI:** botón y diálogo «Aumentar recompensa» fuera de `EsperaPublicacionScreen`; callback `onAumentarRecompensa` fuera de `PedidoFlowHost`. Repo REAL sigue `SinContrato` (sin endpoint §guía); test documenta indisponibilidad.
+- **503 en espera:** polling REAL en bucle con **backoff progresivo** (3→6→12→24→60 s); en error **se conserva el último estado bueno** (`pedido` no se borra) y se muestra mensaje funcional sin HTTP. `mensajeDeProblema` INDISPONIBLE/SERVIDOR: «No pudimos actualizar el estado ahora. Conservamos el último estado disponible; vuelve a intentarlo en unos momentos.»
+- **Notificaciones:**
+  - Título/canal sin DEMO; **dedup persistente** (`SharedPreferences` + memoria) en `SolicitudNotifier` y `PushNotifier`.
+  - **Primera carga del feed siembra ids históricos SIN avisar** (`sembrarIds`); solo pedidos NUEVOS posteriores generan notificación.
+  - Tap: `launchMode=singleTop` + `onNewIntent` + flags `SINGLE_TOP|CLEAR_TOP|NEW_TASK`; `AppNavHost` arranca en **HOME si hay sesión** (no re-pide login); extras se actualizan sin recrear el NavHost.
+- **403 aceptar (jerga fuera):** mensaje funcional **sin** `HTTP 403` / `rescuerEnabled` / detail crudo: «Tu cuenta todavía no está habilitada para aceptar pedidos. Revisa tu elegibilidad en Inicio o envía tu inscripción.» §28: no invita a re-login. `RescuerFlowHost` inscripción sin `rescuerEnabled=false` en UI. `MediaApi` sin `(HTTP $code)`.
+- **Mensajes técnicos:** grep UI sin `(HTTP $…)` ni `rescuerEnabled)` en copy visible; detalle técnico solo internos/Logcat redactado.
+- **Mapas:** grep 0 de `DefaultCampusCenter`/`25.6517`/`Monterrey` en `src/main` (fix del bloque anterior se mantiene).
+- **Gates reales 2026-12-04 (auditoría):** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` → **BUILD SUCCESSFUL — 391 tests / 0 failures / 53 suites · lint 0 errors, 50 warnings** (preexistentes: deprecación Icons/AGP/dep updates/UseKtx; +3 UseKtx de los nuevos SharedPreferences.edit).
+- **Tests:** `Aceptar403YRecompensaTest` reescrito (403 sin jerga + `SinContrato` recompensa); `NotificacionFeedDedupTest`/`PushPedidoTest` siguen verificando pureza de dedup en memoria.
+- **Pendiente / deuda (NO aprobado):** verificación física Oppo/Samsung de esta tanda (lista abajo); E2E 403 con cuenta realmente habilitada; 503 intermitente del backend (si persiste tras backoff → reportar a backend); push FCM completo (sin google-services.json/emisor); T7.2 matriz 26 preguntas; Fase C CHECKLIST; sin commits/push/PR.
+
+### Lista de pruebas físicas (Oppo = solicitante · Samsung = rescatista)
+
+| # | Dispositivo | Qué probar | Esperado |
+|---|---|---|---|
+| 1 | Ambos | Abrir app con sesión + tap notificación | Entra a Home (no Welcome/Login); no pierde sesión |
+| 2 | Samsung | Abrir feed con pedidos históricos en feed | **No** notifica todos los históricos al primer load |
+| 3 | Samsung | Pedido nuevo publicado (Oppo) con en guardia | 1 aviso «Nueva solicitud disponible» (sin DEMO); tap → modo repartidor |
+| 4 | Samsung | Reintentar aviso del mismo id / reiniciar app | No duplica (dedup persistente) |
+| 5 | Samsung | Aceptar pedido con cuenta NO habilitada | «Tu cuenta todavía no está habilitada…» sin HTTP/rescuerEnabled |
+| 6 | Samsung | Aceptar con cuenta habilitada (si backend lo permite) | Aceptación real o 403 con copy funcional |
+| 7 | Oppo | Espera de publicación con 503 intermitente | Conserva último estado; copy «No pudimos actualizar…»; reintenta con backoff |
+| 8 | Oppo | Espera: botón «Aumentar recompensa» | Aparece; incremento > 0 → total actualiza (o copy honesto de error); sin jerga HTTP |
+| 9 | Oppo | Paso 2 del mapa | Sin centrar en Monterrey; ubicación dispositivo o manual |
+| 10 | Ambos | Sin DEMO visible | Sin «(DEMO)»/«Modo DEMO»/«publicación simulada» en flujo con sesión |
+
+---
+
+## 2026-12-04 (bloque diagnóstico E2E físico): 403 aceptar, recompensa +$10, mapa lejano *(supuesto en parte por la auditoría correctiva posterior — ver arriba)*
+
+- **Alcance:** diagnóstico + fixes Android dentro de alcance; sin commits/push/PR. Evidencia física del propietario (Oppo/Samsung): login+publicar OK, notificación push observada 1×, aceptar→403, recompensa+10→error, mapa arranca lejos (Monterrey).
+- **403 en aceptar — causa (distinguida):**
+  - **Android NO tiene defecto de wire:** `DeliveryApi.accept` → `POST /api/v1/orders/{id}/accept` Bearer + body 0 bytes (contrato §23; test `DeliveryApiContractTest.accept_envia_post_sin_body_con_bearer`).
+  - **403 = rechazo legítimo de autorización del backend** (§28: autenticado sin permiso; NO cerrar sesión). Fuente real de permiso = `rescuerEnabled` (§12), **no** `activeRole` ni `activado` local. Enrollment §14 documentado «en revisión» en la guía.
+  - **Android mejorado (sin debilitar seguridad):** mensaje 403 ahora incluye HTTP + detail + pista `rescuerEnabled`/re-inscripción (`ApiPedidoSolicitanteRepository.mensajeDeProblema`); `RescuerFlowHost.enviarInscripcion()` extraído y reutilizable; `RescuerHomeScreen` ofrece **Reintentar inscripción** cuando `rescuerEnabled==false`. Test `Aceptar403YRecompensaTest` (2/2).
+- **Recompensa +$10 — causa:** **no existe endpoint** de actualización de `tarifa` en la guía (solo min 0.01 al crear). Repo REAL devuelve siempre `SinContrato`. UI ahora muestra **«No disponible: el backend no ofrece actualización de recompensa después de publicar.»** (no «problema del servidor»); callback devuelve `ResultadoRecompensa` real.
+- **Mapa lejano — causa:** `DefaultCampusCenter = LatLng(25.6517, -100.4062)` (Monterrey) se usaba al cargar el estilo sin selección/ubicación. **Eliminado.** Cámara solo: selección → ubicación del dispositivo → si no hay, mapa navegable manual + copy de estado (loading/sin ubicación); Geocoder sin bounds falsos.
+- **Gates reales 2026-12-04 (post-fix):** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` → **BUILD SUCCESSFUL — 391 tests / 0 failures / 53 suites · lint 0 errors, 47 warnings (deprecación preexistentes)**.
+- **Rúbrica/AppSecOps:** matriz **26 preguntas (T7.2) sigue PENDIENTE** — no hay texto del propietario en el repo (no se inventan); AppSecOps con evidencia real en `docs/DEVSECOPS_AUDIT.md` §1–§5 (controles con ruta/comando).
+- **Pendiente / deuda (NO aprobado):** E2E re-aceptar con cuenta `rescuerEnabled=true` real (requiere backend+enrollment operativo); confirmar en dispositivo el centrado del mapa; push universal (solo 1 notif observada; sin google-services.json/emisor); refresh token; T7.2 matriz 26 preguntas; Fase C CHECKLIST; sin commits/push/PR.
+
+---
+
+## 2026-12-04 — Cierre de bloque: MapLibre+OpenFreeMap, feed cursor, deep-link push con reconsulta
+
+- **Alcance:** cierre documental (docs-keeper) con hechos verificados; en esta pasada **no se tocó código**. Los cambios de código listados pertenecen al bloque que se cierra y están en el árbol.
+- **Entregado (código del bloque, ya en el árbol):**
+  - **MapLibre + OpenFreeMap (reemplaza Google Maps):** `gradle/libs.versions.toml` eliminados `mapsCompose` 6.12.2 y `playServicesMaps` 20.1.0, añadido `maplibreAndroid = "13.7.1"` → `org.maplibre.gl:android-sdk-opengl` (OpenGL ES, minSdk 24); `app/build.gradle.kts` sin `leerMapsApiKey()`/`manifestPlaceholders["MAPS_API_KEY"]`/deps Google Maps, con `libs.maplibre.android`; `AndroidManifest.xml` sin meta-data `com.google.android.geo.API_KEY`; `EnverApp.kt` con `MapLibre.getInstance(this)` en onCreate; `CreateOrderStep2Screen.kt` reescrito con `AndroidView` + `MapView` (SDK crudo), estilo OpenFreeMap Liberty `https://tiles.openfreemap.org/styles/liberty`, lifecycle con `LifecycleEventObserver`, pin `MarkerOptions().position()`, click `addOnMapClickListener`; contrato `selectedLat`/`selectedLng`, Geocoder y permisos FusedLocation **preservados**. Nota: `maplibre-compose` 0.21.0 exigía compileSdk 37.2 (proyecto 37.1) → se usó el SDK crudo.
+  - **Feed cursor pagination** (`ApiPedidoSolicitanteRepository.kt`): `MAX_PAGINAS = 10`; `listarMisPedidos`/`listarDisponibles`/`listarAsignados` recorren `cursor`/`nextCursor`, acumulan con `distinctBy { it.id }`; cualquier página con error → `null` (**≠** `emptyList()`).
+  - **Deep-link push → reconsulta backend:** `AppNavHost.kt`/`MainScaffold.kt` con `orderIdPush`, `pushRole`, `onPushPedidoConsumido`; con sesión → `consultarEstado(id)` (**GET /orders/{id}**) abre `PedidoFlowHost` con estado **REAL** (solicitante) o entra a modo repartidor; sin sesión → no consulta; error/503/SinContrato → mensaje honesto en la lista (`PedidosScreen.mensajeExterno`), **sin inventar etapa**. `RescuerFlowHost.kt`/`RescuerHomeScreen.kt` con `orderIdPush` (abre el subflujo si el pedido aparece en el feed tras cargar).
+  - **Ya presentes, documentados:** `mensajeDeProblema` (`ApiPedidoSolicitanteRepository.kt:322`) añade `(HTTP $it)` + `detail` truncado; DEMO fuera del flujo de producción (sin toggle DEMO en RescuerHome, errores honestos sin sesión, DEMO solo en repo de tests).
+  - **Docs actualizados en este cierre:** `docs/INTEGRACION_BACKEND_AUDIT.md` §10, `docs/CONTRATO_FCM.md` (deep-link reconsulta; emisor/registro siguen NO IMPLEMENTADOS), `docs/ENVER_CURRENT_STATE_AUDIT.md` (fila Paso 2 → MapLibre/OpenFreeMap sin API key + nota §2.2), `docs/ENVER_UI_BASELINE.md` (mapa MapLibre, layout 240dp/24dp/overlays iguales), `docs/CHANGELOG.md` entrada 2026-12-04.
+- **Gates reales 2026-12-04:** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest` → **BUILD SUCCESSFUL — 389 tests / 0 failures / 52 suites** · `.\gradlew.bat :app:lintDebug` → BUILD SUCCESSFUL (solo warnings de deprecación preexistentes `Icons.AutoMirrored`/`Divider`) · `compileDebugKotlin` OK tras migración MapLibre.
+- **Decisiones:** (1) MapLibre SDK crudo en vez de `maplibre-compose` (compatibilidad de compileSdk, sin tocar compileSdk); (2) error de página en feed = `null`, no vacío (nunca confundir error con lista vacía); (3) push sin sesión no consulta el backend; fallo de reconsulta = mensaje honesto, jamás etapa inventada; (4) sin `google-services.json` el plugin google-services no se aplica (build verde intencional).
+- **Pendiente / deuda (NO aprobado):** **E2E físico (Oppo/Samsung), aceptación real, push entrante y multidispositivo en vivo: BLOQUEADO** (backend en 503 `temporarily_unavailable` en TODAS las rutas de negocio); push real sin `app/google-services.json` ni emisor FCM en backend; sin endpoint de refresh token → sesión limitada a `expiresIn` (900 s); validación visual del mapa en dispositivo (capturas); T7.2 matriz 26 preguntas; Fase C CHECKLIST; sin commits/push/PR.
+
+---
+
+## 2026-12-04 — Misión push/Maps/sync: FCM Android + MAPS_API_KEY + auditoría multidispositivo
+
+- **Alcance:** Fase 1 diagnóstico → Fase 2 FCM (Android) + contrato → Fase 3 Maps → Fase 4 sync audit → Fase 5 gates → Fase 6 docs. Sin commits/push/PR. Diseño/pantallas preservados.
+- **Diagnóstico:** (1) 0 ocurrencias Firebase/FCM antes; sin `google-services.json`; guía 21 endpoints **sin** push; (2) `project.findProperty("MAPS_API_KEY")` **no** lee `local.properties` → clave ahí nunca llegaba al Manifest (causa raíz del mapa vacío además de no tener clave); (3) backend mayormente 503 (E2E bloqueado).
+- **Entregado:**
+  - **FCM Android:** `libs.versions.toml` firebase-bom 33.12.0 + firebase-messaging + plugin google-services 4.4.2 (`apply false` en raíz; en `:app` **solo si** `app/google-services.json` existe — sin él el build sigue verde). `EnverApp` (Application) pide token al arrancar; `EnverFirebaseMessagingService` (onNewToken→`FcmTokenStore`; onMessageReceived→`PushPedido.desdeData`→`PushNotifier` canal `solicitudes_fcm`, dedup, tap deep-link). `PushPedido` shape data documentado. Manifest: `android:name=".EnverApp"`, servicio FCM, meta-data canal/icono. `MainActivity`/`AppNavHost`: `EXTRA_ORDER_ID`+`EXTRA_PUSH_ROLE` (requester→sección Pedidos; rescuer→modo repartidor existente). `.gitignore` + `google-services.json`.
+  - **Contrato:** `docs/CONTRATO_FCM.md` — register/revoke token, payload data, emisor al crear `Publicado`, config Firebase, límites. **Cero llamadas a rutas inventadas.**
+  - **Maps:** `leerMapsApiKey()` en `app/build.gradle.kts` (findProperty → local.properties, sin log); comentario Manifest.
+  - **Sync:** auditoría sin cambio de diseño: polling visible-only 3/4/5 s, sin WS/SSE, 409 re-query, backend autoritativo (T7.4 previo se mantiene).
+- **Gates reales 2026-12-04:** `assembleDebug` OK · `testDebugUnitTest` **389/0** (52 suites; +`PushPedidoTest` 7) · `lintDebug` BUILD SUCCESSFUL · diff sin secretos.
+- **Decisiones:** (1) google-services condicional para no romper build sin JSON; (2) no inventar endpoint de registro/emisor — solo docs; (3) deep-link mínimo a sección existente (sin ruta de detalle inventada); (4) MAPS_API_KEY solo por propiedades locales, nunca en repo; (5) sin Log en servicio FCM (SecurityLogsTest).
+- **Errores a evitar:** (1) `java.util.Properties()` inline en .kts → import superior; (2) ruta literal `/api/v1/...` en comentarios de producción → SecurityCapendTest; (3) `Log.` fuera de AuthGraph → SecurityLogsTest; (4) `return` en función con expression-body de Gradle.
+- **Pendiente / deuda (NO aprobado):** `google-services.json` + proyecto Firebase del propietario; `MAPS_API_KEY` en local.properties + validación visual en dispositivo; backend: endpoint token + emisor FCM; E2E push/multidispositivo (503); T7.2 matriz 26 preguntas; S3; Fase C CHECKLIST; sin commits/push/PR.
+
+## 2026-12-03 — FT-12 cierre multi-dispositivo (T7.4): residuo DEMO + polling + perfil (rama `feat/rescuer-profile-flow`)
+
+- **SDD:** continuación de `specs/FT-12-integracion-backend/tasks.md` (T7.4). Sin cambios de alcance fuera de la misión de cierre.
+- **Problema resuelto (residuo DEMO post-publicación):** `PedidoFlowHost` ejecutaba un timer de aceptación ~5 s **incluso en pedidos REAL** y forzaba navegación a SEGUIMIENTO aunque el backend no hubiera aceptado («Buscando quién acepte...» era el síntoma). **Causa raíz:** `LaunchedEffect` no estaba gated por `esDemo`.
+- **Entregado:**
+  - **Espera REAL:** solo polling `consultarEstado` cada 3 s; sale a SEGUIMIENTO **solo** si etapa ≠ PUBLICADO (aceptación en otro dispositivo). DEMO conserva timer ~5 s. `avanzarDemo()` gated por `!esDemo`. Copy «Buscando compañero cercano...» = UX legítima de espera (no se rediseña).
+  - **Seguimiento REAL (ambos roles):** polling 4 s en `PedidoFlowHost` (solicitante: COMPLETADO→calificación, LLEGUE→llegada) y `RescuerPedidoFlowHost` (receptivo a confirmación del solicitante); se cancela al salir de la pantalla.
+  - **Conflicto 409:** `RescuerPedidoFlowHost.ejecutar` re-consulta `consultarEstado` tras Error (aceptación atómica §23; nunca avanza sin 2xx).
+  - **Assigned-to-me:** `PedidoSolicitanteRepository.listarAsignados` + `DeliveryApi.assignedToMe` (§22); DEMO filtra store por `idRepartidor`; feed REAL de `RescuerHomeScreen` combina disponibles + asignados; polling 5 s + notificación local solo si `Publicado` + `enGuardia` + dedup.
+  - **Perfil:** `PerfilScreen` consume `UsersApi.me` (§10): nombre/correo/teléfono/reputación del servidor con fallback a identidad local; error honesto si 503/red.
+  - **UUID de registro:** `Identidad.id` (default `""`); `saveIdentity(fullName, email, id)`; blob `id\nfullName\nemail` retrocompatible; `registrarCuenta` guarda el `id` de la respuesta 201.
+- **Gates reales 2026-12-03 (cierre T7.4):** `assembleDebug` OK · `testDebugUnitTest` **382/0** (51 suites; +2 vs 380) · `lintDebug` BUILD SUCCESSFUL · sin secretos en el diff.
+- **Decisiones:** (1) polling solo mientras la pantalla está visible (sin WorkManager); (2) en conflicto re-consultar, no asumir ganador; (3) DEMO y REAL separados por `esDemo`/token, nunca fallback silencioso; (4) teléfono del perfil desde `users/me` con placeholder honesto si no responde.
+- **Errores a evitar:** (1) no gatedear timers/efectos por `esDemo` → residuo DEMO en REAL; (2) no re-consultar tras 409 → estado local desincronizado; (3) `Identidad` sin `id` → perder UUID de registro.
+- **Pendiente / deuda:** T7.2 matriz 26 preguntas (texto del propietario); **E2E multi-dispositivo físico NO ejecutado** (backend 503 — bloqueo infra); carga S3 real; `MAPS_API_KEY` local para mapa runtime; FCM/infra push faltante; Fase C CHECKLIST sin firmar; sin commits/push/PR.
+
+## 2026-12-03 — FT-12 Fases 2–7: integración backend completa (código+tests) (rama `feat/rescuer-profile-flow`)
+
+- **SDD:** `specs/FT-12-integracion-backend/{spec,plan,tasks}.md`; autorización = misión del propietario. **T7.2 (matriz 26 preguntas) PENDIENTE** — no se inventan preguntas sin el texto del propietario.
+- **Guía:** `GuiaEnver/GUIA_INTEGRACION_BACKEND_ANDROID.md` (§15–§28) — fuente del contrato.
+- **Entregado:**
+  - **Fase 2:** `OrdersApi` (feed/mine/detalle/cancel sin body), `EstadosBackend` (7 oficiales ↔ `EtapaPedido`, desconocido→null), `ApiPedidoSolicitanteRepository` REAL, UI feed/mis-pedidos con estados Cargando/Vacio/Error/Disponible, `PedidoSolicitante` + campos presentación (`esDemo`, `imageUrl`, `rating`, `faculty`).
+  - **Fase 3:** `DeliveryApi` (assigned-to-me + accept/start-delivery/arrive/request-completion sin body, Bearer, OrderDetail); `RescuerPedidoFlowHost` con rama REAL (ACEPTADO→start-delivery directo, salta CONSIGUIENDO/PRODUCTO_CONSEGUIDO D4); `RescuerFlowHost` consulta `rescuer-status` (503→null desconocido, nunca deshabilitado) y envía `rescuer-enrollment` en la CTA de activación; `RescuerHomeScreen` default REAL con sesión (etiqueta DEMO conservada).
+  - **Fase 4:** `confirm-completion` + `POST rating` (score int 1–5, comment ≤500, 201/200 éxito, 409 conflicto); `PedidoFlowHost` **solo avanza** a calificación/éxito si el repo devuelve Ok (2xx) — sin éxito falso.
+  - **Fase 5:** `MediaApi` (presign + upload multipart a uploadUrl **sin Bearer**, MIME jpeg/png, 1 B–5 MiB, fileName ≤128); coordenadas paso 2 → payload (`UbicacionPedido`: ambas o ninguna, jamás 0,0, al menos detail o label); `EnverApiV1.crearPedido` con `locationDetail`/`selectedAddressLabel`/`selectedLat`/`selectedLng` (números JSON crudos).
+  - **Fase 6:** dedup de notificaciones (`SolicitudNotifier` + `NotificacionFeedDedupTest`); **push real = FCM/infra externa documentada como faltante** (audit §8).
+  - **Fase 7:** gates + docs de cierre (audit §7 mapa, §8 notificaciones, §9 informe por fase; tasks.md actualizado).
+- **Gates reales 2026-12-03 (cierre Fases 2–7):** `compileDebugKotlin` OK · `testDebugUnitTest` **380/0** (51 suites; +51 vs baseline 329) · `assembleDebug` OK · `lintDebug` BUILD SUCCESSFUL · escaneo de secretos: sin hallazgos nuevos · E2E: POST /orders 401 sin token; resto 503 (bloqueo infra, no introducido).
+- **Decisiones:** (1) en REAL no se envían etapas internas D4; el flujo del repartidor salta a start-delivery; (2) `rescuerEnabled null` = desconocido ≠ false; (3) rating exige score 1–5 (la UI DEMO admite 0+etiquetas → en REAL se rechaza sin red); (4) `crearPedido` exige texto de ubicación (§19) — tests de integración actualizados con location; (5) whitelist `SecurityCapendTest` ampliada con `/api/v1/media`.
+- **Errores a evitar:** (1) `mutableListOf` infiere `Pair<String,String>` y rompe con `mediaId:String?` → tipar `mutableListOf<Pair<String,String?>>`; (2) no avanzar UI de confirm/calificación sin Ok del repo (§24); (3) no tratar 503 de rescuer-status como deshabilitado.
+- **Pendiente / deuda:** T7.2 matriz 26 preguntas (texto del propietario); E2E con backend vivo (503); carga S3 real de fotos no verificada; consumidor UI de `UsersApi.me`/perfil; `id` de registro no persiste; Fase C CHECKLIST sin firmar; sin commits/push/PR.
+
+## 2026-12-03 — FT-12 Fase 1: infraestructura de integración backend (transporte, perfil, idempotencia) (rama `feat/rescuer-profile-flow`)
+
+- **SDD:** `specs/FT-12-integracion-backend/{spec,plan,tasks}.md`; autorización = misión del propietario (Fases A/B firmadas en spec). **Fase C NO firmada.**
+- **Guía de contrato:** `GuiaEnver/GUIA_INTEGRACION_BACKEND_ANDROID.md` (21 endpoints, §7–§17) leída completa; es la fuente principal del contrato.
+- **Entregado (T1.1–T1.6):**
+  - `EnverHttp` + interfaz `TransporteHttp`: transporte GET/POST/PUT/PATCH con Bearer, extras (`Idempotency-Key`), captura de `Retry-After`, guard HTTPS, diagnóstico op/etapa/http-o-fallo/duración. PATCH con fallback de reflexión sobre `HttpURLConnection.method` (funciona en Android; el JDK de pruebas lo bloquea por módulos → el contrato PATCH se verifica con doble de transporte).
+  - `ProblemasHttp`/`ApiProblemDetails`: clasificación 400/401/403/404/409/429(+Retry-After)/500/503/RED; `detail` ≤200; jamás parsea ni expone `traceId`.
+  - `UsersApi`: `me`, `actualizarPerfil` (PATCH **solo** campos modificados; `phone:null` solo para limpiar), `activarRol` (PUT), `rescuerStatus`, `inscribirRescatista` (`acceptedRules:true` + `rulesVersion` con regex) + DTO nullable (`rescuerEnabled null ≠ false` = desconocido, guía §13).
+  - **Registro con teléfono (D1 resuelto):** `phone` opcional → E.164 `+521`+10 dígitos (convención del ejemplo guía §7.1) o `+` ya formado; vacío → propiedad **omitida** (nunca `phone:null`); inválido → error **sin** abrir red.
+  - `Idempotency-Key` obligatorio en `EnverApiV1.crearPedido`; `OrdersRepository` genera UUID por intención de publicación (el llamador reutiliza la clave si reintenta la misma).
+  - `SecurityCapendTest` → **whitelist** de prefijos de la guía (`/api/v1/auth`, `/users/me`, `/orders`, `/media/presign`, `/ratings`); `AuthGraph.usersApi()` con diagnóstico `EnverUsers`.
+- **Gates reales 2026-12-03:** `compileDebugKotlin` OK · `testDebugUnitTest` **329/0** (45 suites; +45 vs FT-11) · `assembleDebug` OK · `lintDebug` **0 err / 38 warn / 1 hint** (igual baseline) · escaneo de secretos del diff: sin hallazgos (el único hit `x-amz-` es el comentario que prohíbe enviarlo).
+- **Decisiones:** D7 = formato de teléfono `+521`+10 dígitos; PATCH wire **no** testeable en JVM sin `--add-opens` en `build.gradle` (tocar build sin aprobación → prohibido) → queda pendiente de verificación en dispositivo; `id` del registro aún no se persiste (requiere cambio de formato `Identidad`/`TokenStorage` → fuera de Fase 1, deuda anotada).
+- **Errores a evitar:** (1) string Kotlin con comillas triples sin cerrar rompe la compilación de tests; (2) el regex de escaneo de rutas NO debe incluir `.` (captura la puntuación final de comentarios: `/api/v1/orders.`); (3) `HttpURLConnection.setRequestMethod("PATCH")` lanza `ProtocolException` en JDK **y** Android (lista fija de métodos).
+- **Pendiente / deuda:** Fases 2–7 de `tasks.md`; E2E bloqueado (backend mayoritariamente 503); push real = componente FCM faltante; Fase C CHECKLIST sin firmar; sin commits/push/PR.
+
+## 2026-12-03 — FT-11: flujo completo del repartidor + sync de estados + notificaciones DEMO (rama `feat/rescuer-profile-flow`)
+
+- **SDD:** `specs/FT-11-flujo-repartidor-sync-devsecops/{spec,plan,tasks}.md`; encargo del propietario = autorización de producto (Fase A/B). **Fase C NO firmada.**
+- **Entregado:**
+  - **Dominio:** `EtapaPedido.CONSIGUIENDO` (8 estados); `TransicionesPedido` con `soloRepartidor`/`soloSolicitante` — el repartidor **nunca** completa (`ESPERANDO`/`ENTREGA` → `COMPLETADO` solo SOLICITANTE); campos aditivos `PedidoSolicitante` (`idRepartidor`, `nombreSolicitante`, `motivoCancelacion`, `canceladoPor: RolCancelacion?`, `estrellas`); `LogicaRecepcion` acepta `ESPERANDO`; `LogicaCancelacionRepartidor` (solo ACEPTADO/CONSIGUIENDO/PRODUCTO_CONSEGUIDO **con** asignación) + `MotivosCancelacionRepartidor` (5 literales frame 226; "Otro motivo" exige comentario ≤140; justificada = "Producto no disponible en tienda").
+  - **Repo:** `DemoPedidoRepository` endurecido (`aplicar()` valida máquina+rol; `aceptar` anti-reasignación con id de cuenta; `marcar*` con rol REPARTIDOR; `confirmarRecepcion` exige `LogicaRecepcion` + rol SOLICITANTE; `calificar` guarda estrellas; `cancelar` registra `RolCancelacion.SOLICITANTE`; **`cancelarRepartidor`** con gate+motivo; **`listarDisponibles`**). `ApiPedidoSolicitanteRepository` = SinContrato en los 4 métodos nuevos.
+  - **Sync entre roles:** `PedidoFlowHost.pasoInicial`+`avanzarDemo` con CONSIGUIENDO (PUBLICADO→aceptar→CONSIGUIENDO→producto→EN_CAMINO→LLEGUE→ESPERANDO); `SeguimientoScreen` muestra motivo+quién canceló; `RescuerHomeScreen` DEMO = **repo compartido** (disponibles + míos) vía `PedidoRepartidorMapper`.
+  - **Reputación derivada** `ReputacionRepartidor.resumir()` idempotente (+30 completado, +20 si 5★, −10 cancelación injustificada del repartidor; tasa null sin denominador; reglas frame 111 con `calculable=false` en +40 "a tiempo" y −25 "abandono" por no existir timestamps/estado en el modelo).
+  - **Notificaciones DEMO** `SolicitudNotifier` (canal local, dedup por id, sin FCM/sin red) + `POST_NOTIFICATIONS` en Manifest + request en el switch "En guardia"; cadena deep link `MainActivity(EXTRA_IR_REPARTIDOR)` → `AppNavHost(abrirRepartidorInicial)` → `MainScaffold(abrirRepartidor)` → INICIO/REPARTIDOR; hook tras `store.agregar` publicado.
+  - **Pantallas nuevas:** `RescuerPedidoFlowHost` (8 pasos, anti doble toque, redirección al completar), 113 detalle, seguimiento (CTAs exactos; CTA en ESPERANDO deshabilitado; reporte → diálogo honesto sin contrato), 220 cierre, 221 detalle completado, 111 reputación (anillo escala visual 0–1000 con nota), 226/228/227 cancelación; comunes `RescuerUiComunes`.
+- **Gates reales 2026-12-03:** `compileDebugKotlin` OK · `testDebugUnitTest` **284/0** (41 suites; +46 vs FT-10) · `assembleDebug` OK · `lintDebug` **0 err / 38 warn / 1 hint** (igual FT-10) · **`connectedDebugAndroidTest` 1/0 en `SM-S926B`** (1ª ejecución instrumentada del proyecto) · `adb devices -l` = 1 dispositivo.
+- **Decisiones:** feed DEMO usa el repo compartido (los fixtures dejan de listarse); "sin comisión de app"/"Nivel 4"/stats de frames omitidos por no verificables; identidad visual del repartidor = "Compañero Demo" (id de cuenta separado `idRepartidor`); reputación derivada, no log de eventos.
+- **Errores a evitar:** (1) `when` con sujeto + smart-cast en Compose (`lista.isEmpty()` en rama → usar `when {}` sin sujeto); (2) helper `ejecutar` que mezcla 2 tipos de resultado → tipar como `Any` y ramificar; (3) tests en paquete `app.pedido` necesitan import explícito de `DemoPedidoRepository` (paquete real `app.data.pedido`).
+- **Revisión visual (agente, solo código):** sin cambios UI no declarados; 1 DRIFT corregido en el slice (back del sistema en Detalle 113 cerraba la app → `BackHandler` siempre activo con salida al feed) + 3 menores corregidos (CTA "Volver a pedidos" habilitado en CANCELADO, label literal frame 226 con campo visible siempre, rojos inline → tokens `PedidoCancelBg`/`PedidoRed`/`PedidoInk`); deuda anotada: métrica CTA 52dp/sin flecha vs `EnverBotonPrincipal` (pantalla nueva, fuera de baseline; baseline NO cubre pantallas rescuer FT-08 ni SeguimientoScreen).
+- **Pendiente / deuda:** matriz de 26 preguntas del profesor (texto del propietario pendiente de reenvío; decisión 2026-12-03: avanzar sin ella); Fase C CHECKLIST sin firmar; prueba manual/visual del flujo completo en dispositivo; sin commits/push/PR.
+
+## 2026-12-01 — FT-10: pantallas fidedignas a los frames + cierre de gates (rama `feat/rescuer-profile-flow`)
+
+- **SDD:** `specs/FT-10-flujo-pedido-solicitante/{spec,plan,tasks}.md`; Fase A/B aprobadas (autorización de producto 2026-11-30). **Fase C NO firmada.**
+- **Entregado (reescritura/creación de pantallas contra los frames de referencia reales, que son `.kt` — no hay PDF):**
+  - `PedidoUi.kt` reescrito: tokens de tema, `PedidoCard` (contenido `ColumnScope`), `DemoPill`, `AtrasPedidoButton`, `llamarConMarcador` (`ACTION_DIAL`, ≥8 dígitos, sin `CALL_PHONE`, sin logs), `PedidoTimeline` de 5 pasos (verde/morado/gris), `etiquetaEstado`, `iconoCategoria`.
+  - `EsperaPublicacionScreen.kt` creado (frame 80): radar con rings + labels, chip origen/destino, reloj `LaunchedEffect`, recompensa/cancelación con `LogicaRecompensa`/`LogicaCancelacion`.
+  - Reescritas: `SeguimientoScreen` (58: pill de estado, card compañero SIN stats inventados, `MapaRutaCard` Canvas decorativo, driver DEMO "Marcar siguiente etapa", R10 honesto), `PagoScreen` (57: gradiente SPEI sin marca bancaria, gating `LogicaPago`, CLABE real con copy), `LlegadaScreen` (84: sin Atrás ni reporte; "Ya recibí mi pedido" solo con `LogicaRecepcion`), `RecepcionScreen` (85: dos opciones, anti doble toque), `CalificacionScreen` (55: 5 estrellas default, 5 méritos SIN preselección, enlace a reporte), `ReporteScreen` (56: 6 categorías SIN preselección, contador 280, picker `GetContent`, anti doble toque).
+  - `PedidoFlowHost` reescrito: `pasoInicial(etapa)` por etapa, `refrescar()` (`consultarEstado`→store→pedido), timer DEMO 5 s en ESPERA, `BackHandler` por paso (58/84/85/55 sin Atrás propio), avance a LLEGADA al llegar `ENTREGA_PENDIENTE`, param `onIrAHome`.
+  - Wiring: `MainScaffold` (`onIrAHome`; éxito publicación → sección PEDIDOS con `pedidoSeleccionado`), `HomeScreen` (filas de activos clickeables → flujo, conteo dinámico `"${n} activos"`, `collectAsState` sin polling), `PedidosScreen` (Cancelados/Historial desde store con `revision`).
+  - Nueva suite `FlujoSolicitanteLogicaTest` (19 pruebas): `ProgresoEtapas` intermedio, `EN_CAMINO→ENTREGA_PENDIENTE` (permitida a repartidor, bloqueada a solicitante), `LogicaRecepcion`, `LogicaPago`, textos de frames 55/56 (uniqueness + `MOTIVO_ALTA_PRIORIDAD`).
+  - Correcciones del bloque: import `android.content.ActivityNotFoundException` (así vive en el stub del SDK), `EnverInputBg` faltante en `PagoScreen`, `collectAsState` faltante en `PedidosScreen`; avisos nuevos eliminados con `mutableIntStateOf` (Calificacion/Espera) y `String.format(Locale.US, …)` (Espera/Models).
+- **Gates reales 2026-12-01:** `compileDebugKotlin` OK · `testDebugUnitTest` **238/0** (34 suites) · `assembleDebug` OK · `lintDebug` **0 err / 38 warn / 1 hint** (aviso restante `Uri.parse` en `PedidoUi`: coherente con el codebase, que no usa `toUri()`).
+- **Decisiones de diseño aplicadas:** Atrás desde 58 → Home; 84/85/55 solo system back; 57/56 → paso anterior; paso inicial por etapa (PUBLICADO→ESPERA, ACEPTADO..EN_CAMINO→SEGUIMIENTO, LLEGUE..ENTREGA_PENDIENTE→LLEGADA, COMPLETADO→CALIFICACIÓN si no se calificó); sin stats/ETA/insignias inventados; "BBVA México" → "Transferencia SPEI Inmediata"; teléfono demo `5500000000`/"Compañero Demo".
+- **Pendiente / deuda:** firma de Fase C; instrumentadas no ejecutables hoy (`adb devices -l` = lista vacía el 2026-12-01); prueba manual/visual en dispositivo; `toUri()` KTX (consistencia, bajo); sin commits/push/PR.
+
+## 2026-11-30 — FT-10 Flujo del solicitante (Bloques B1–B11 completados, rama `feat/rescuer-profile-flow`)
+
+- **SDD:** `specs/FT-10-flujo-pedido-solicitante/{spec,plan,tasks}.md`; Fase A (spec) y B (plan+tasks) aprobadas por autorización de producto del 2026-11-30. **Fase C NO firmada.**
+- **Entregado:**
+  - Dominio puro: `EtapaPedido` (7 estados), `TransicionesPedido` (máquina con rol), `ProgresoEtapas`, `ClassificadorActivos`, `PedidoSolicitante`, `DatosBancarios`, resultados sellados, lógica pura (recompensa, calificación, reporte, cancelación).
+  - Repositorios: `DemoPedidoRepository` (sin red), `ApiPedidoSolicitanteRepository` (publish real + resto SinContrato).
+  - Store: `PedidoSolicitanteStore` (aislamiento por cuenta).
+  - Pantallas: `ExitoPublicacionScreen`, `EsperaPublicacionScreen` (recompensa + cancelación), `SeguimientoScreen` (dial + pago + reporte), `PagoScreen`, `LlegadaScreen`, `RecepcionScreen`, `CalificacionScreen`, `ReporteScreen` (evidencia con GetContent), `CancelacionScreen`, `ExitoCalificacionScreen`.
+  - `PedidoFlowHost`: navegación entre pantallas del subflujo.
+  - `MainScaffold`: publicación REAL/DEMO desde paso 4 → éxito → espera.
+  - `docs/ENVER_MAPS_EVALUATION.md`: comparativa Google Maps / MapLibre / OpenFreeMap.
+- **Gates reales:** compileDebugKotlin OK · testDebugUnitTest **219/0** (29 suites) · assembleDebug OK · lintDebug **0 err / 37 warn / 1 hint**.
+- **No se hizo:** commit/push/PR, endpoints inventados, cambios a contratos existentes, dependencias nuevas, firma Fase C.
+
+## 2026-11-30 — FT-10 Flujo del solicitante (Bloques B1–B3 implementados, rama `feat/rescuer-profile-flow`)
+
+- **SDD:** `specs/FT-10-flujo-pedido-solicitante/{spec,plan,tasks}.md`; Fase A (spec) y B (plan+tasks) aprobadas por autorización de producto del 2026-11-30. **Fase C NO firmada.**
+- **Entregado (dominio + wiring mínimo):** modelos de dominio (`EtapaPedido`, transiciones, lógica pura), interfaz de repositorio (12 capacidades), `DemoPedidoRepository` (sin red), `ApiPedidoSolicitanteRepository` (publish real + resto SinContrato), `PedidoSolicitanteStore` (aislamiento por cuenta), composición en `AuthGraph`, paso 4 con publicación REAL/DEMO + pantalla de éxito (~2 s), `ExitoCalificacionScreen`.
+- **Pendiente (B4–B11):** Frame 80 completo, Home activos, Frame 58 (seguimiento+dial+pago), Frames 84/85, calificación, reporte con evidencia, drivers DEMO, pruebas §18 completas, docs de mapas.
+- **Gates reales 2026-11-30:** compileDebugKotlin OK · testDebugUnitTest **219/0** (29 suites) · assembleDebug OK · lintDebug **0 err / 37 warn / 1 hint**. Sin dispositivo autorizado para instrumentadas.
+- **No se hizo:** commit/push/PR, endpoints inventados, cambios a contratos existentes, dependencias nuevas.
+
+## 2026-11-29 — FT-09 Fortalecimiento seguridad/DevSecOps/UX (Bloques A–G, rama `feat/rescuer-profile-flow`)
+
+- **SDD:** `specs/FT-09-seguridad-devsecops/{spec,plan,tasks}.md`; Fase A (spec) y B (plan+tasks) aprobadas por autorización de producto del 2026-11-29. **Fase C NO firmada.**
+- **Entregado:**
+  - **Métrica:** fórmula obligatoria en `docs/DEVSECOPS_AUDIT.md` §0.1 (`cumplimiento = IV / aplicables × 100`; parciales y no verificados en denominador y NO en numerador; N/A excluidos) + auditoría 2ª §9: **38 controles → 25 IV / 7 parcial / 2 ausente / 2 no verificado / 2 NA → 25/36 = 69,4 %** (evolución desde 22/34 = 64,7 %).
+  - **NSC:** `res/xml/network_security_config.xml` (cleartext deny) + atributo en Manifest; pinning evaluado y NO implementado (requiere operación de rotación).
+  - **Suite seguridad** (`app/src/test/.../security/`, 10 archivos): aislamiento, sesión, almacenamiento, logs (escaneo estático de `src/main`), entradas, red, demo/real, CAPEND, backup, eliminar cuenta. Total suite **190/0** (baseline 133 → +57).
+  - **«Eliminar cuenta»:** `EliminarCuentaLogic.kt` (máquina de estados pura + `CuentaEliminacionRepository` cuya única impl es `SinContrato`) + botón en `PerfilScreen` bajo «Cerrar sesión» (OutlinedButton rojo idéntico) + 2 diálogos (confirmación → mensaje honesto "no disponible"). **Cero efectos destructivos** (test `SecurityEliminarCuentaTest`).
+  - **CI:** nuevo `.github/dependabot.yml` (gradle + github-actions, semanal, sin auto-merge); `ci.yml` conserva secret-scan/assemble/test/lint **y añade paso visible** `Suite de seguridad` (`--tests app.security.*` verificado localmente). Ejecución real en Actions pendiente.
+- **Intentos fallidos documentados (deuda, no errores del slice):**
+  - **R8:** `optimization.enable=true` → `assembleRelease` falla con `Cannot use optimization.enable=true without setting android.r8.gradual.support flag` (flag que exige `gradle.properties`, **prohibido** sin autorización) → **revertido a false**; deuda abierta.
+  - **CodeQL:** evaluado (§9.7); no añadido (exigiría `security-events: write` + revisión de seguridad; detekt descartado por §A.13 cero deps).
+- **Gates reales 2026-11-29:** `compileDebugKotlin` OK · `testDebugUnitTest` **190/0** (22 suites) · `assembleDebug` OK · `lintDebug` **0 err / 34 warn / 1 hint** (igual baseline FT-08). `adb devices -l` = **1 device `R5CY20EEL7V` (SM-S926B)** — corrige el "vacío" de la 1ª auditoría; `connectedDebugAndroidTest` **sin ejecutar** (pendiente).
+- **Errores a evitar (del slice):** (1) `ci.yml` YA existía — no sobrescribir workflows sin `git show HEAD:...` antes (lo hice y lo restauré con los pasos originales + solo el paso nuevo); (2) comentarios KDoc que contengan `*/` dentro de texto (p. ej. `Log.*/println`) rompen la compilación; (3) no inventar expectativas de `sanitize()` — leer `ValidacionTarifa.kt` antes de aseverar.
+- **Pendiente / deuda:** R8 (flag/autorización), SCA/CodeQL sin ejecutar hasta Actions, instrumentadas con device disponible, pinning (decisión producto), eliminación real de cuenta (contrato), `.gitignore` de `*.aab`, Fase C CHECKLIST FT-08/FT-09 sin firmar.
+
+## 2026-11-28 (tarde) — FT-08 implementación Bloques 1–5 en `feat/rescuer-profile-flow`
+
+- **Alcance entregado:** SDD (spec/plan/tasks Fase A/B) + código producción + pruebas + gates de Bloque 5. **Sin commits** (regla del encargo; rama sin commitear).
+- **Archivos nuevos (data):** `data/rescuer/{RescuerModels,RescuerAccountKey,RescuerStateStore,KeystoreRescuerStore,ValidacionBancaria,RescuerRepository}.kt`.
+- **Archivos nuevos (UI):** `ui/screens/rescuer/{RescuerFeedFilter,RescuerFirstVisitScreen(212),RescuerRulesScreen(207),RescuerBankScreen(208),RescuerWelcomeScreen(214),RescuerFlowHost,RescuerHomeScreen(213),RescuerOrderDetailScreen}.kt`.
+- **Modificados:** `AuthGraph` (fábricas store/feed/token), `MainScaffold` (`ModoInicio` alterna Home ⇄ FlowHost sin 5º tab), `HomeScreen` (solo callback `onQuieroRepartir`; visual intacto), `PerfilScreen` (tarjeta morada + entradas reglas/bancos/estado solo si activado; diálogos enmascarados; desactivación bloqueada con motivo honesto), `backup_rules.xml` + `data_extraction_rules.xml` (excluyen `enver_session_secure` y `enver_rescuer_secure`).
+- **Decisiones de implementación:** activación **solo** en CTA de 214 (FlowHost guarda `activado=true`); cancelación previa no persiste; `RescuerAccountKey` con decodificador base64url **puro Kotlin** (java.util.Base64 exigía API 26; minSdk 24); `RescuerDesactivacion.puedeDesactivar(null)=false` (entregas CAPEND); CLABE en Perfil siempre enmascarada; sin `Log` en paquete rescuer.
+- **Tests nuevos (+39):** `ValidacionBancariaTest`, `RescuerEstadoTest`, `RescuerAislamientoCuentaTest`, `RescuerFeedFilterTest`. Suite total **133/0**.
+- **Gates reales 2026-11-28:** `compileDebugKotlin` OK · `testDebugUnitTest` **133/0** · `assembleDebug` OK · `lintDebug` **0 err / 34 warn / 1 hint** (baseline previa 0/28; +6 warnings iconos deprecated en pantallas nuevas). Greps: `rescuer-enrollment` src/main == 0; sin Mateo/Tec/Rescatista en `ui/screens/rescuer`; sin logs en paquete rescuer.
+- **Preservación visual:** diff de `HomeScreen` = solo param+callback; `MainScaffold` = solo rama INICIO; navbar/header/tema sin cambios. **Sin verificación on-device** (device unauthorized) → no se afirma visual en dispositivo.
+- **Pendiente / deuda:** Fase C CHECKLIST FT-08 sin firmar; contratos CAPEND (feed real, enrollment, entregas, En guardia); prueba visual en dispositivo; unificación terminológica «Rescatista» vs «Repartidor» fuera de pantallas FT-08 (#10); lint warnings de iconos AutoMirrored en pantallas nuevas (bajo, no bloqueante).
+
+## 2026-11-28 — FT-08 Flujo de repartidor: autorización de producto e inicio SDD
+
+- **Autorización:** encargo del propietario (conversación 2026-11-28) para implementar el flujo de repartidor completo con SDD, modo demo y preparación API. **Es autorización de producto**, no revisión externa de seguridad; Fase C del CHECKLIST de FT-07 **no** se firma por este arranque.
+- **Git real verificado:** `origin/main` tras fetch = `6767222 Feat/auth api integration (#8)`; local `main` quedó obsoleto en `f3e58cc`. Rama nueva **`feat/rescuer-profile-flow`** creada desde `origin/main` @ `6767222`. `NewFrames/` (5 `.kt`) sigue **untracked**. Sin commits nuevos, sin push, sin PR (regla del encargo).
+- **Decisiones de producto CONFIRMADAS (encargo §2–§9):** flujo 212→207 (reglas obligatorias)→208 (bancos opcionales)→214→213; activado **solo** en CTA de 214; En guardia ≠ activado; desactivación con confirmación pero **no efectiva** sin fuente de entregas activas (CAPEND); identidad real (sin Mateo/Tec); pantallas nuevas UTTT · Campus Central Tula-Tepeji · Rol **Repartidor** · **Nivel 1** (sin «Rescatista» como rol en pantallas nuevas); persistencia por cuenta cifrada que **sobrevive logout** y no filtra entre cuentas; feed demo etiquetado + toggle real honesto sin invocar CAPEND; detalle propio del repartidor; Perfil con reglas/bancos/estado/desactivar; navbar **4 tabs** intacta; Home solicitante intacto.
+- **PENDIENTE backend (no inventar):** schemas `rescuer-status`/`active-role`/`users/me`; envoltorios `GET /orders` y `GET /orders/{id}`; bodies de 5 transiciones delivery y `assigned-to-me`; aprobación módulo 010 `rescuer-enrollment` (**grep src/main == 0** obligado); sin endpoint de reglas/bancos/En guardia.
+- **SDD creado:** `specs/FT-08-flujo-repartidor/{spec,plan,tasks}.md`. Spec Fase A y plan/tasks Fase B marcados Aprobados con la evidencia de esta autorización de producto (mismo patrón que FT-07 el 2026-11-25). Fase C queda **pendiente** de implementación + evidencia.
+- **Arquitectura prevista (plan §1):** subflujo interno a INICIO en `MainScaffold`; store `enver_rescuer_secure` Keystore aparte de `SessionManager.clear()`; clave cuenta `sub:` JWT (parse local solo keying) o `email:`; `RescuerRepository` demo/API stub sin red CAPEND; `ValidacionBancaria` pura.
+- **No se hizo aún:** código de producción de FT-08, build/tests de la feature, commits.
 
 ## 2026-11-27 (tarde) — Auditoría: fuente del nombre real en Home/Perfil/Welcome
 
@@ -209,3 +657,55 @@ De `docs/ENVER_SDD_MIGRATION_PROPOSAL.md` §7. Criterios de salida verificables:
 
 - **Pendiente de ratificación humana del Checkpoint 3** (constitución v1.0.0 + primer commit aprobado). Después: **Checkpoint 4 recomendado** = validar P0 (selección de archivos pasados a Git y commit aprobado) y decidir las decisiones pendientes #1/#3 antes de tocar el wizard (P3). Nada más está autorizado.
 - **Remoto previsto (NO configurado, NO autorizado para publicar)**: `https://github.com/enverdelivery/ENVER-Movil.git` — destino definido por el propietario (Checkpoint 3.6). La configuración efectiva de `origin` puede hacerse después de que el propietario apruebe el inventario del primer commit; el momento y la autorización del `push` primera (y de cualquier publicación) quedan PENDIENTES de aprobación humana explícita. Aquí NO se almacenan credenciales ni tokens.
+
+## 10. Segunda etapa de pruebas reales (2026-12-06)
+- Paso 5: el solicitante no sondeaba en `LLEGADA` → botón «Ya recibí mi pedido» muerto; añadido sondeo (solo lectura). Datos del pedido reales + lugar legible (Geocoder) en seguimiento; mapa real del destino; ubicación propia del repartidor (pasos 2–4). Cadencia fija del feed (5 s incluyendo lectura).
+- Bloqueos de Backend (sin inventar): nombre del repartidor y su ubicación no están en el contrato; no hay push (FCM/token/emisor). Detalle y pasos de prueba en `docs/SEGUNDA_ETAPA_PRUEBAS_REALES.md`.
+- Gate: 582 pruebas, 0 fallos; lint 0 errores. Nada probado en teléfono.
+
+## 11. Siete puntos (2026-12-06)
+- Foto obligatoria + `PreparadorFoto` (causa probable: cámara > 5 MiB / bytes tras FFD9); moderación de texto local centralizada (`ModeracionTexto`); estadísticas/racha/niveles derivados de `mine` y `assigned-to-me`; aviso de eliminación actualizado; mensaje de aceptación perdida; store por cuenta.
+- Bloqueos de Backend (documentados, no inventados): moderación de imágenes y de texto sin contrato; `ratingCount`/rating por rol; `completedAt`; exclusividad de asignación sin E2E. Detalle en `docs/SIGUIENTE_ETAPA_SIETE_PUNTOS.md`.
+- Gate: 612 pruebas, 0 fallos; lint 0 errores. Nada probado en teléfono.
+
+## 12. Foto opcional y causa de «No pudimos preparar la foto» (2026-12-06)
+- La foto es OPCIONAL (corrige §11). Causa raíz: `temporalDeCaptura` comparaba `cacheDir` (enlace `/data/user/0`) con su ruta canónica (`/data/data`) → siempre null. Corregido con comparación canónica + prueba con enlace/unión. Error a evitar: validar rutas de `cacheDir` sin canonicalizar ambos lados; las pruebas con `canonicalPath` ocultaron el fallo.
+- Añadidos `ImportadorFoto` (galería), etapas de fallo en `PreparadorFoto`, acción `SIN_FOTO`. Detalle en `docs/SIGUIENTE_ETAPA_SIETE_PUNTOS.md`.
+
+## 13. Auditoría fotos/mapas/reputación/niveles/historial/sesión (2026-12-06)
+- Estado: ver `docs/AUDITORIA_FOTOS_MAPAS_REPUTACION.md`. Diagnóstico técnico de Media, zoom de mapa acotado, `PuntosProgreso` (+1 / −10..−20) con libro local, calidad de repartidor unificada y clicable desde Perfil, historial del repartidor por rol, valoración única persistente.
+- Decisiones: una sola regla de puntos; estrellas separadas; penalización solo tras cancelación 2xx del solicitante; sin refresh/ubicación en contrato → preguntas a Backend.
+- Evitar: inventar endpoints; dar por verificada la subida de foto sin prueba real; reintroducir el esquema +30/+20/−10.
+
+## 14. Segunda ronda tras pruebas físicas (2026-12-06)
+- Foto: el 503 ocurre en `PUT /media/{id}/upload` tras reserva 201; diagnóstico sanitizado solo en log (`EnverFoto`); UI sin detalle técnico. Causa del 503 NO confirmada (pregunta a Backend con `traceId`).
+- «Pedidos disponibles»: causa era `disponibles + asignados` (incluía terminales); ahora `ListaPedidosRepartidor.componer`.
+- Reputación: anillo = % de estrellas (promedio/5); progreso por puntos aparte. `rating` sigue null en el contrato.
+- Notificaciones: sin FCM funcional (sin `google-services.json` ni ruta de token); avisos locales ahora también en otras secciones en primer plano; sin push real no hay entrega en segundo plano.
+- Decisiones: no inventar endpoints; sin re-login silencioso; sin penalización de repartidor simulada. Detalle en `docs/AUDITORIA_FOTOS_MAPAS_REPUTACION.md` y `docs/AUDITORIA_NOTIFICACIONES.md`.
+
+## 15. Endurecimiento DevSecOps, fases 1-6 (2026-12-07)
+- Rama `chore/devsecops-hardening`, PR #9 **sin fusionar**. Detalle y medición en `docs/DEVSECOPS_AUDIT.md` §11-§12: 47,0 % → 90,9 % (28 controles ponderados por nivel de evidencia; margen estrecho).
+- Hecho: CI real (Gitleaks, OSV, Semgrep, CodeQL, lint, R8), actions fijadas por SHA, R8 + `Log.d` eliminado en release, H20 (evasión Unicode de la moderación) corregido, fuzzing de `JsonLite`, 11 pruebas instrumentadas en el OPPO, `release-build.yml` manual con SBOM, suma del wrapper, MobSF con triaje.
+- Decisiones: no activar pinning sin pin de respaldo ni política de rotación de CloudFront; no aplicar FLAG_SECURE ni cambiar respaldos sin decisión de producto (H21 abierto: `enver_fcm_token` sin excluir); firmar el release de prueba solo con la clave de **depuración** local; `mapping.txt` nunca se sube (repositorio público).
+- Errores a evitar: `git ls-remote` de una etiqueta anotada da el SHA del objeto etiqueta, no del commit (usar `^{}`). Semgrep identifica las reglas por su id completo del JSON. En el OPPO, `KEYCODE_BACK` en el login cierra la app y deja otra en primer plano: comprobar `mCurrentFocus` antes de tocar. `apksigner.bat` falla con espacios en la ruta: usar `java -jar lib/apksigner.jar`.
+- Pendiente: aceptación humana de riesgos (pinning, FLAG_SECURE, H21); pruebas de flujos con Backend estable y una cuenta de pruebas; ejecutar `release-build.yml` cuando esté en `main`.
+
+## 16. Decisiones del propietario sobre los riesgos (2026-12-07)
+- Aplicado con autorización: H21, el token FCM (`enver_fcm_token`) queda excluido del respaldo, sin tocar nada más (la prueba exige exactamente 3 exclusiones y ningún `<include>`). La CLABE se copia con `EXTRA_IS_SENSITIVE` en Android 13+ mediante `PortapapelesSensible`; el «Concepto» no se marca.
+- No aplicado por decisión: pinning, que requiere dominio propio, pin principal y de respaldo, rotación y recuperación (`DEVSECOPS_AUDIT` §13.3). FLAG_SECURE en el pago no se aplica para conservar las capturas como comprobante; las alternativas están en §13.4. minSdk 24 se mantiene.
+- Pendientes de Backend en §13.6: intermitencia 503, subida de fotos, FCM, moderación en servidor, Play Integrity, cuenta de QA y dominio propio. No se simulan resultados ni se cambian contratos.
+- Error a evitar: comprobar los saltos de línea con `tr -cd '\r' | wc -c`, no con `grep -c $'\r'` (dio un falso CRLF y estuve a punto de convertir `PagoScreen.kt`).
+
+## 15. Reanálisis de preguntas a Backend (2026-12-07)
+- `docs/RESPUESTAS_PREGUNTAS_BACKEND.md`: la mayoría de las preguntas las responde `ENVER_BACKEND_MOBILE_HANDOFF.md`. Quedan 12 abiertas.
+- Hallazgos: el solicitante solo cancela en Publicado y no hay cancelación del repartidor, así que la penalización de 10–20 nunca se dispara. `assigned-to-me` incluye terminales (confirma el defecto corregido). No existen refresh, push, ubicación, lectura de ratings ni nombre del rescatista. `rescuerLevel` existe sin semántica pública.
+- 503 del PUT de Media: hipótesis fundamentada de que falla la dependencia S3 en DEV (Media `NO_E2E_DEV_VERIFICADO`); falta el `traceId`.
+- Cambios recomendados (no aplicados): ocultar «Cancelar» fuera de Publicado y mostrar el 409; aclarar el texto de la penalización; excluir pedidos propios del feed del repartidor.
+
+## 17. Cierre técnico autónomo (2026-12-07)
+- H22 (latente) corregido: el marcador recibía el teléfono sin limpiar, lo que permitía precargar códigos MMI/USSD. Hoy es inalcanzable en release porque la API no envía el teléfono. `numeroMarcable()` + `SecurityMarcadorTest`.
+- Regresión de UI en el OPPO sin Backend: `RegresionPantallasUiTest` (login, registro, pago con y sin CLABE). Suite instrumentada 17/17 con el teléfono bloqueado.
+- Unitarias 682/0 (seguridad 83/0); Semgrep 0; CodeQL 0; Gitleaks 0; OSV 0; MobSF sin hallazgos de ENVER. 90,9 % sin cambios.
+- Errores a evitar: `dexdump` sobre el `.apk` falla en silencio y devuelve vacío (extraer antes los `classes*.dex`). En release, R8 elimina las ramas de CLABE y del marcador porque la API devuelve `null`: verificarlas en debug. Los botones «Copiar» se distinguen por su `contentDescription`.
+- `release-build.yml` solo se puede lanzar desde `main`: queda pendiente de la integración autorizada del PR #9.

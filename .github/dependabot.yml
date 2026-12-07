@@ -1,0 +1,23 @@
+# FT-09 T-E1 · Dependabot: solo detección de versiones (sin auto-merge).
+# DevSecOps Fase 2 (2026-12-07): `cooldown` espera 7 días antes de proponer una
+# versión recién publicada (mitiga paquetes comprometidos que se retiran pronto;
+# hallazgo Semgrep dependabot-missing-cooldown). Las alertas de seguridad de
+# Dependabot no se retrasan: el cooldown solo aplica a las actualizaciones de versión.
+# Tras un PR de Gradle, regenerar app/gradle.lockfile (ver app/build.gradle.kts).
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7

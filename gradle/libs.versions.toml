@@ -10,9 +10,15 @@ kotlin = "2.2.10"
 composeBom = "2026.02.01"
 navigationCompose = "2.10.2"
 materialIconsExtended = "1.7.8"
-mapsCompose = "6.12.2"
-playServicesMaps = "20.1.0"
+# MapLibre Android (OpenGL ES — máxima compatibilidad, minSdk 24).
+# Reemplaza Google Maps/maps-compose: sin MAPS_API_KEY, sin play-services-maps.
+# Estilo OpenFreeMap Liberty (HTTPS, sin clave).
+maplibreAndroid = "13.7.1"
 playServicesLocation = "21.3.0"
+# FCM (misión push real 2026-12-03): BOM alineado con play-services; sin
+# google-services.json el plugin NO se aplica y el build sigue verde.
+firebaseBom = "33.12.0"
+googleServices = "4.4.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -31,11 +37,14 @@ androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-te
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version.ref = "materialIconsExtended" }
-maps-compose = { group = "com.google.maps.android", name = "maps-compose", version.ref = "mapsCompose" }
-play-services-maps = { group = "com.google.android.gms", name = "play-services-maps", version.ref = "playServicesMaps" }
+# MapLibre Native Android (OpenGL ES). Estilo: tiles.openfreemap.org (sin clave).
+maplibre-android = { group = "org.maplibre.gl", name = "android-sdk-opengl", version.ref = "maplibreAndroid" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 

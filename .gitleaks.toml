@@ -1,0 +1,35 @@
+# Configuración de Gitleaks para ENVER (DevSecOps Fase 2, 2026-12-07).
+# Usa TODAS las reglas por defecto de Gitleaks y solo excluye directorios
+# generados o de dependencias locales que nunca se versionan (.gitignore).
+# No se añaden excepciones por contenido: si aparece un hallazgo, se corrige
+# o se documenta como falso positivo con su justificación.
+title = "ENVER gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Salidas de compilación, cachés de IDE/Gradle y dependencias locales (no versionadas)"
+paths = [
+  '''(^|/)build/''',
+  '''(^|/)\.gradle/''',
+  '''(^|/)\.kotlin/''',
+  '''(^|/)\.idea/''',
+  '''(^|/)node_modules/''',
+]
+
+# Falsos positivos VERIFICADOS el 2026-12-07 (regla generic-api-key). Se excluye
+# el valor exacto, no el archivo: un secreto real en esos archivos se seguiría
+# detectando.
+[[allowlists]]
+description = "Falsos positivos verificados: credencial ficticia de pruebas, UUID de idempotencia de ejemplo y texto de tabla de auditoría"
+regexTarget = "line"
+regexes = [
+  # Contraseña ficticia de los tests de contrato de registro (se envía a un
+  # servidor HTTP local en loopback; no es una credencial real).
+  '''"password":"claveSegura123"''',
+  # Ejemplo de Idempotency-Key (UUID) en la documentación del contrato.
+  '''KEY='88327fe7-59fe-4c84-bd62-cb19abe5e108''',
+  # Fila de tabla con nombres de clases de prueba en docs/CLAUDE_CODE_PROJECT_AUDIT.md.
+  '''DeliveryApiContractTest 16, EnverApiV1IntegrationTest''',
+]

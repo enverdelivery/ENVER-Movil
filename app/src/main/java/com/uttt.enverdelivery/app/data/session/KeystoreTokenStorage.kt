@@ -18,10 +18,17 @@ import javax.crypto.spec.GCMParameterSpec
 //   junto con el cierre de sesión; la expiración del token NO la borra.
 // - Cualquier fallo de cifrado/descifrado limpia lo afectado (falla segura).
 // - Sin logs: no se imprime el token, la identidad ni sus derivados.
-class KeystoreTokenStorage(context: Context) : TokenStorage {
+// DevSecOps Fase 4 (2026-12-07): fileName y keyAlias son parámetros SOLO para que las
+// pruebas instrumentadas usen un archivo y una clave propios sin tocar la sesión real
+// del dispositivo. La app usa siempre los valores por defecto (comportamiento idéntico).
+class KeystoreTokenStorage(
+    context: Context,
+    private val fileName: String = FILE_NAME,
+    private val keyAlias: String = KEY_ALIAS
+) : TokenStorage {
 
     private val prefs = context.applicationContext
-        .getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        .getSharedPreferences(fileName, Context.MODE_PRIVATE)
 
     override fun save(session: Session) {
         val (iv, datos) = encrypt(session.accessToken)
@@ -61,10 +68,10 @@ class KeystoreTokenStorage(context: Context) : TokenStorage {
         clearIdentity()
     }
 
-    override fun saveIdentity(fullName: String, email: String) {
-        // Un sólo blob cifrado: "fullName\nemail" (el email validado no contiene
-        // saltos de línea; se parsea desde el último '\n' por si acaso).
-        val (iv, datos) = encrypt("$fullName\n$email")
+    override fun saveIdentity(fullName: String, email: String, id: String) {
+        // Un sólo blob cifrado: "id\nfullName\nemail" (email validado sin
+        // saltos de línea; id UUID del registro, vacío si no se confirmó).
+        val (iv, datos) = encrypt("$id\n$fullName\n$email")
         prefs.edit()
             .putString(KEY_IDENTITY, datos)
             .putString(KEY_IDENTITY_IV, iv)
@@ -76,14 +83,24 @@ class KeystoreTokenStorage(context: Context) : TokenStorage {
         val ivB64 = prefs.getString(KEY_IDENTITY_IV, null) ?: run { clearIdentity(); return null }
         return try {
             val plano = decrypt(ivB64, datos)
-            if (!plano.contains('\n')) {
-                clearIdentity()
-                null
-            } else {
-                Identidad(
-                    fullName = plano.substringBeforeLast('\n'),
-                    email = plano.substringAfterLast('\n')
+            val lineas = plano.split('\n')
+            when (lineas.size) {
+                // Formato anterior (sin id): fullName\nemail
+                2 -> Identidad(
+                    fullName = lineas[0],
+                    email = lineas[1],
+                    id = ""
                 )
+                // Formato actual: id\nfullName\nemail
+                3 -> Identidad(
+                    fullName = lineas[1],
+                    email = lineas[2],
+                    id = lineas[0]
+                )
+                else -> {
+                    clearIdentity()
+                    null
+                }
             }
         } catch (_: Exception) {
             clearIdentity()
@@ -116,12 +133,12 @@ class KeystoreTokenStorage(context: Context) : TokenStorage {
 
     private fun obtainOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val existing = keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
+        val existing = keyStore.getEntry(keyAlias, null) as? KeyStore.SecretKeyEntry
         if (existing != null) return existing.secretKey
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         generator.init(
             KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
+                keyAlias,
                 KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
             )
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)

@@ -22,7 +22,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.uttt.enverdelivery.app.R
 import com.uttt.enverdelivery.app.data.AuthGraph
 import com.uttt.enverdelivery.app.ui.components.media.EnverImage
 import com.uttt.enverdelivery.app.ui.components.media.ImageSource
@@ -45,8 +44,45 @@ data class OrderItem(
     val requesterName: String? = null,
     val rating: String? = null,
     val faculty: String? = null,
-    val imageResId: Int? = null
+    val imageResId: Int? = null,
+    val imageUrl: String? = null
 )
+
+/**
+ * Último feed cargado en Home (solo memoria de proceso). Permite que
+ * ArticleDetailScreen resuelva pedidos reales por id sin inventar datos
+ * ni duplicar la fuente. Vacío cuando aún no se ha cargado feed REAL.
+ */
+object FeedParaDetalle {
+    @Volatile
+    var items: List<OrderItem> = emptyList()
+
+    fun byId(id: String): OrderItem? = items.firstOrNull { it.id == id }
+}
+
+/** Formato de presentación del cost: "$45 MXN" si es numérico crudo. */
+fun formatearCosto(cost: String?): String {
+    val c = cost?.trim().orEmpty()
+    if (c.isEmpty()) return ""
+    if (c.startsWith("$") || c.contains("MXN")) return c
+    val n = c.toDoubleOrNull() ?: return c
+    return "$" + String.format(java.util.Locale.US, "%.2f", n) + " MXN"
+}
+
+/** Mapea un pedido REAL del dominio a OrderItem de presentación. */
+fun com.uttt.enverdelivery.app.data.pedido.PedidoSolicitante.aOrderItem(): OrderItem =
+    OrderItem(
+        id = id,
+        category = categoria,
+        title = titulo,
+        cost = formatearCosto(tarifa),
+        is100PercentYours = esGananciaTotal,
+        requesterName = nombreSolicitante,
+        rating = rating,
+        faculty = faculty,
+        imageResId = null,
+        imageUrl = imageUrl
+    )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,6 +90,8 @@ fun HomeScreen(
     onEmergencyClick: () -> Unit = {},
     onNavigateToNav: (String) -> Unit = {},
     onArticleClick: (String) -> Unit = {},
+    onQuieroRepartir: () -> Unit = {},
+    onPedidoClick: (com.uttt.enverdelivery.app.data.pedido.PedidoSolicitante) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedTab by rememberSaveable { mutableStateOf("Necesito algo") }
@@ -64,8 +102,39 @@ fun HomeScreen(
     val contexto = LocalContext.current
     val identidad = remember { AuthGraph.identidad(contexto) }
 
-    // Pedidos existentes por sub-filtro: fuente única en SampleArticles (FT-02)
-    val mostRequestedOrders = SampleArticles.mostRequested
+    // FT-10: pedidos activos observados vía revision (sin polling)
+    val store = remember { AuthGraph.pedidoSolicitanteStore(contexto) }
+    val revision by store.revision.collectAsState()
+    val pedidosActivos = remember(revision) { store.pedidosActivos() }
+
+    // FT-12: feed REAL con sesión. Sin sesión → error de sesión honesto
+    // (nunca fallback silencioso a SampleArticles/DEMO en producción).
+    // null = error (no se rellena con SampleArticles ni vacío).
+    val tieneSesion = AuthGraph.tokenActual(contexto) != null
+    var feedEstado by remember { mutableStateOf<FeedEstado>(FeedEstado.Cargando) }
+
+    LaunchedEffect(tieneSesion) {
+        if (!tieneSesion) {
+            feedEstado = FeedEstado.Error(
+                "Inicia sesión para ver los pedidos reales del servidor."
+            )
+            return@LaunchedEffect
+        }
+        val repo = AuthGraph.pedidoSolicitanteRepo(contexto)
+        val pedidos = repo.listarDisponibles()
+        feedEstado = when {
+            pedidos == null -> FeedEstado.Error(
+                "No se pudo cargar el feed. Revisa tu conexión e intenta de nuevo."
+            )
+            pedidos.isEmpty() -> FeedEstado.Vacio
+            else -> {
+                val items = pedidos.map { it.aOrderItem() }
+                FeedParaDetalle.items = items
+                FeedEstado.Disponible(items)
+            }
+        }
+    }
+
     // Aún no se entregan datos de pedidos recientes: el espacio se conserva vacío
     val recentOrders = emptyList<OrderItem>()
 
@@ -101,27 +170,20 @@ fun HomeScreen(
                         color = EnverTextMuted
                     )
                 }
+                val nivelSolicitante = com.uttt.enverdelivery.app.ui.screens.usuario.rememberResumenPerfil(0, false).value?.nivelSolicitante ?: 1
                 Surface(
-                    color = EnverBadgeBg,
+                    color = com.uttt.enverdelivery.app.ui.screens.usuario.ColoresNivel.fondo(nivelSolicitante),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "⚡",
-                            fontSize = 10.sp,
-                            color = EnverDarkGreen
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = ValoresPerfil.NIVEL_HOME,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = EnverDarkGreen
-                        )
-                    }
+                    Text(
+                        text = com.uttt.enverdelivery.app.data.estadisticas.NivelesRol.texto(
+                            nivelSolicitante, com.uttt.enverdelivery.app.data.estadisticas.RolEstadistica.SOLICITANTE
+                        ),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = com.uttt.enverdelivery.app.ui.screens.usuario.ColoresNivel.texto(nivelSolicitante),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
                 }
             }
 
@@ -156,7 +218,10 @@ fun HomeScreen(
                 }
 
                 Button(
-                    onClick = { selectedTab = "Quiero repartir" },
+                    onClick = {
+                        selectedTab = "Quiero repartir"
+                        onQuieroRepartir()
+                    },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (selectedTab == "Quiero repartir") EnverGreen else Color.Transparent
                     ),
@@ -236,20 +301,61 @@ fun HomeScreen(
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            val visibleOrders = if (selectedFilter == "Más reciente") recentOrders else mostRequestedOrders
-            if (visibleOrders.isEmpty()) {
-                Text(
-                    text = if (selectedFilter == "Más reciente") "No hay pedidos recientes" else "No hay pedidos",
-                    fontSize = 12.sp,
-                    color = EnverTextMuted,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp),
-                    textAlign = TextAlign.Center
-                )
-            } else {
-                visibleOrders.forEach { item ->
-                    OrderCardVerticalFullWidth(order = item, onClick = { onArticleClick(item.id) })
+            when {
+                selectedFilter == "Más reciente" -> {
+                    if (recentOrders.isEmpty()) {
+                        Text(
+                            text = "No hay pedidos recientes",
+                            fontSize = 12.sp,
+                            color = EnverTextMuted,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    } else {
+                        recentOrders.forEach { item ->
+                            OrderCardVerticalFullWidth(order = item, onClick = { onArticleClick(item.id) })
+                        }
+                    }
+                }
+                feedEstado is FeedEstado.Cargando -> {
+                    Text(
+                        text = "Cargando pedidos…",
+                        fontSize = 12.sp,
+                        color = EnverTextMuted,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+                feedEstado is FeedEstado.Error -> {
+                    Text(
+                        text = (feedEstado as FeedEstado.Error).mensaje,
+                        fontSize = 12.sp,
+                        color = EnverTextMuted,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+                feedEstado is FeedEstado.Vacio -> {
+                    Text(
+                        text = "No hay pedidos",
+                        fontSize = 12.sp,
+                        color = EnverTextMuted,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+                feedEstado is FeedEstado.Disponible -> {
+                    (feedEstado as FeedEstado.Disponible).items.forEach { item ->
+                        OrderCardVerticalFullWidth(order = item, onClick = { onArticleClick(item.id) })
+                    }
                 }
             }
         }
@@ -366,7 +472,7 @@ fun HomeScreen(
             }
 
             Text(
-                text = ValoresPerfil.PEDIDOS_ACTIVOS,
+                text = "${pedidosActivos.size} activos",
                 fontSize = 12.sp,
                 color = EnverTextMuted,
                 fontWeight = FontWeight.SemiBold
@@ -383,15 +489,36 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
         ) {
-            Text(
-                text = "No hay pedidos",
-                fontSize = 12.sp,
-                color = EnverTextMuted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 18.dp)
-            )
+            if (pedidosActivos.isEmpty()) {
+                Text(
+                    text = "No hay pedidos",
+                    fontSize = 12.sp,
+                    color = EnverTextMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 18.dp)
+                )
+            } else {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    pedidosActivos.forEach { pedido ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPedidoClick(pedido) }
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Text(text = pedido.titulo, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Estado: ${pedido.etapa} · ${pedido.tarifa} MXN",
+                                fontSize = 11.sp,
+                                color = EnverTextMuted
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -456,9 +583,14 @@ fun OrderCardVerticalFullWidth(order: OrderItem, onClick: () -> Unit = {}) {
                     .height(140.dp)
                     .background(Color(0xFFCBD5E1))
             ) {
-                order.imageResId?.let { resId ->
-                    EnverImage(
-                        source = ImageSource.Local(resId),
+                when {
+                    order.imageResId != null -> EnverImage(
+                        source = ImageSource.Local(order.imageResId),
+                        contentDescription = order.title,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    !order.imageUrl.isNullOrBlank() -> EnverImage(
+                        source = ImageSource.Remote(order.imageUrl),
                         contentDescription = order.title,
                         modifier = Modifier.matchParentSize()
                     )
@@ -571,4 +703,12 @@ fun OrderCardVerticalFullWidth(order: OrderItem, onClick: () -> Unit = {}) {
 @Composable
 fun HomeScreenPreview() {
     HomeScreen()
+}
+
+    /** Estado del feed de Home (REAL con sesión; sin sesión → error honesto). */
+private sealed interface FeedEstado {
+    data object Cargando : FeedEstado
+    data object Vacio : FeedEstado
+    data class Error(val mensaje: String) : FeedEstado
+    data class Disponible(val items: List<OrderItem>) : FeedEstado
 }

@@ -121,8 +121,8 @@ class UsuarioUiTest {
 
     @Test
     fun estadisticas_iniciales_son_cero() {
-        assertEquals("Nivel 1 · Rescatista", ValoresPerfil.NIVEL)
-        assertEquals("Nivel 1 - Rescatista", ValoresPerfil.NIVEL_HOME)
+        assertEquals("Nivel 1 - Repartidor", com.uttt.enverdelivery.app.data.estadisticas.NivelesRol.texto(1, com.uttt.enverdelivery.app.data.estadisticas.RolEstadistica.REPARTIDOR))
+        assertEquals("Nivel 1 - Solicitante", com.uttt.enverdelivery.app.data.estadisticas.NivelesRol.texto(1, com.uttt.enverdelivery.app.data.estadisticas.RolEstadistica.SOLICITANTE))
         assertEquals("Campus Central Tula-Tepeji", ValoresPerfil.CAMPUS)
         assertEquals("0 / 5.0", ValoresPerfil.REPUTACION)
         assertEquals("0 valoraciones de alumnos", ValoresPerfil.VALORACIONES)

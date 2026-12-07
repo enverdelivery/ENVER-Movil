@@ -50,12 +50,23 @@ class AuthApi(
     // mensaje al usuario; no contiene mensajes técnicos ni datos de la petición.
     enum class TipoRed { TIMEOUT, CONEXION, TLS, OTRO }
 
-    fun registrar(fullName: String, email: String, password: String): Resultado {
-        val payload = JsonLite.body(
+    // phone opcional en E.164 (guía §7.1): si no hay teléfono se OMITE la
+    // propiedad (nunca "phone": null). La normalización es del repositorio.
+    fun registrar(
+        fullName: String,
+        email: String,
+        password: String,
+        phone: String? = null
+    ): Resultado {
+        val campos = mutableListOf(
             "fullName" to fullName,
             "email" to email,
             "password" to password
         )
+        if (!phone.isNullOrBlank()) {
+            campos.add("phone" to phone)
+        }
+        val payload = JsonLite.body(*campos.toTypedArray())
         return post("registrar", REGISTER_PATH, payload, accessToken = null)
     }
 

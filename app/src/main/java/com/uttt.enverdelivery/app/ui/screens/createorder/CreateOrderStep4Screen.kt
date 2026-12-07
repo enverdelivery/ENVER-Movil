@@ -1,7 +1,7 @@
 package com.uttt.enverdelivery.app.ui.screens.createorder
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.RocketLaunch
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -35,9 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,11 +49,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
+import com.uttt.enverdelivery.app.ui.components.navigation.AccionPublicacion
 import com.uttt.enverdelivery.app.ui.theme.EnverBadgeBg
 import com.uttt.enverdelivery.app.ui.theme.EnverDarkGreen
 import com.uttt.enverdelivery.app.ui.theme.EnverGreen
 import com.uttt.enverdelivery.app.ui.theme.EnverInputBg
 import com.uttt.enverdelivery.app.ui.theme.EnverTextMuted
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 // PASO 4 DE 4: Confirmación y publicación. Adaptado del código de referencia
@@ -61,17 +64,36 @@ import java.io.File
 // propia (los aporta MainScaffold), SIN encabezado global propio (logo/campus del
 // encabezado global), barra de pasos REUTILIZADA (OrderStepProgressHeader) y datos
 // REALES del CreateOrderUiState (sin información inventada del ejemplo).
-// La publicación es local y honesta: NO simula confirmación del servidor.
 @Composable
-fun CreateOrderStep4Content(
+internal fun CreateOrderStep4Content(
     uiState: CreateOrderUiState,
     onBackClick: () -> Unit,
     onEditClick: () -> Unit,
+    puedeEditar: Boolean,
+    publicando: Boolean,
+    mensajePublicacion: String?,
+    acciones: Set<AccionPublicacion>,
+    adjuntoRechazado: Boolean,
+    onAccion: (AccionPublicacion) -> Unit,
+    onRevisarPedidos: (() -> Unit)?,
+    onRevisionTerminada: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
-    // Comportamiento local del botón publicar: mensaje honesto, sin éxito simulado.
-    var mensajePublicacion by remember { mutableStateOf(false) }
+    val ruta = uiState.photoPath
+    val fotoBitmap by key(ruta) {
+        produceState<Bitmap?>(null) {
+            value = withContext(Dispatchers.IO) { ruta?.let { decodeSampledBitmap(File(it)) } }
+        }
+    }
+    val principal = acciones.firstOrNull()
+    val etiqueta = when (principal) {
+        AccionPublicacion.CON_FOTO -> if (adjuntoRechazado || AccionPublicacion.SIN_FOTO in acciones) "Reintentar con foto" else "Publicar en el campus"
+        AccionPublicacion.SIN_FOTO -> "Publicar en el campus"
+        AccionPublicacion.REENVIAR -> "Reenviar el mismo pedido"
+        AccionPublicacion.CONCILIAR -> "Verificar publicación"
+        null -> "Publicar en el campus"
+    }
 
     Column(
         modifier = modifier
@@ -83,6 +105,7 @@ fun CreateOrderStep4Content(
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(
                 onClick = onBackClick,
+                enabled = puedeEditar,
                 modifier = Modifier
                     .size(36.dp)
                     .background(Color.White, CircleShape)
@@ -111,7 +134,7 @@ fun CreateOrderStep4Content(
 
         // --- TÍTULO PRINCIPAL ---
         Text(
-            text = "Confirma tu rescate",
+            text = "Confirma tu pedido",
             fontSize = 24.sp,
             fontWeight = FontWeight.ExtraBold,
             color = Color(0xFF0F172A)
@@ -164,7 +187,7 @@ fun CreateOrderStep4Content(
                             color = EnverTextMuted
                         )
                     }
-                    TextButton(onClick = onEditClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                    TextButton(onClick = onEditClick, enabled = puedeEditar, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                         Text("Editar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EnverDarkGreen)
                     }
                 }
@@ -178,10 +201,10 @@ fun CreateOrderStep4Content(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val fotoBitmap = uiState.photoPath?.let { decodeSampledBitmap(File(it)) }
-                        if (fotoBitmap != null) {
+                        val foto = fotoBitmap
+                        if (foto != null) {
                             Image(
-                                bitmap = fotoBitmap.asImageBitmap(),
+                                bitmap = foto.asImageBitmap(),
                                 contentDescription = "Foto del pedido",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
@@ -206,7 +229,7 @@ fun CreateOrderStep4Content(
                                 shape = RoundedCornerShape(50),
                             ) {
                                 Text(
-                                    text = uiState.selectedCategory,
+                                    text = uiState.selectedCategory ?: "",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = EnverDarkGreen,
@@ -307,24 +330,33 @@ fun CreateOrderStep4Content(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // --- BOTÓN PUBLICAR (comportamiento local honesto; sin servidor) ---
+        // --- BOTÓN PUBLICAR ---
         Button(
-            onClick = { mensajePublicacion = true },
+            onClick = { principal?.let(onAccion) },
+            enabled = !publicando && principal != null,
             shape = RoundedCornerShape(28.dp),
             colors = ButtonDefaults.buttonColors(containerColor = EnverGreen),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp)
         ) {
-            Icon(
-                imageVector = Icons.Outlined.RocketLaunch,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp)
-            )
+            if (publicando) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.RocketLaunch,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Publicar en el campus",
+                text = if (publicando) "Publicando..." else etiqueta,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
@@ -344,15 +376,30 @@ fun CreateOrderStep4Content(
             }
         }
 
-        if (mensajePublicacion) {
+        if (!publicando && AccionPublicacion.SIN_FOTO in acciones && AccionPublicacion.CON_FOTO in acciones) {
+            TextButton(onClick = { onAccion(AccionPublicacion.SIN_FOTO) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Publicar sin foto", color = EnverDarkGreen, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (mensajePublicacion != null) {
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "La publicación en el campus se habilitará cuando se integre el servidor. Tu solicitud permanece guardada en esta pantalla.",
+                text = mensajePublicacion,
                 fontSize = 11.sp,
                 color = EnverTextMuted,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+        if (onRevisarPedidos != null) {
+            TextButton(onClick = onRevisarPedidos, modifier = Modifier.fillMaxWidth()) {
+                Text("Revisar mis pedidos", color = EnverDarkGreen)
+            }
+        }
+        if (onRevisionTerminada != null) {
+            TextButton(onClick = onRevisionTerminada, modifier = Modifier.fillMaxWidth()) {
+                Text("Ya revisé mis pedidos", color = EnverDarkGreen)
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -419,7 +466,7 @@ private fun tarifaDisplay(tarifa: String): String =
     if (tarifa.isBlank()) "—" else "$$tarifa MXN"
 
 // Icono emoji por categoría (espejo del mapeo del paso 1; mantiene la vista sin estado compartido extra)
-private fun emojiCategoria(categoria: String): String = when (categoria) {
+private fun emojiCategoria(categoria: String?): String = when (categoria) {
     "Papelería" -> "📄"
     "Comida" -> "🍔"
     "Tecnología" -> "💻"

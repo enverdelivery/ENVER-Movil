@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.uttt.enverdelivery.app.ui.components.navigation.AccionPublicacion
 import com.uttt.enverdelivery.app.ui.theme.EnverBadgeBg
 import com.uttt.enverdelivery.app.ui.theme.EnverCardBg
 import com.uttt.enverdelivery.app.ui.theme.EnverDarkGreen
@@ -76,7 +77,7 @@ import java.util.Locale
 // Estado compartido de todo el flujo "Crear pedido" (conserva datos al avanzar/regresar
 // entre pasos y entre cambios de sección, mientras la app permanece viva)
 class CreateOrderUiState {
-    var selectedCategory by mutableStateOf("Comida")
+    var selectedCategory by mutableStateOf<String?>(null)
     var orderTitle by mutableStateOf("")
     var specialInstructions by mutableStateOf("")
     var tarifa by mutableStateOf("")
@@ -101,13 +102,22 @@ private const val TOTAL_STEPS = 4
 
 // Contenedor de la sección Nuevo pedido: 4 pasos consecutivos en una sola sección del menú
 @Composable
-fun CreateOrderFlowScreen(
+internal fun CreateOrderFlowScreen(
     uiState: CreateOrderUiState,
+    publicando: Boolean,
+    fijarConfirmacion: Boolean,
+    puedeEditar: () -> Boolean,
+    mensajePublicacion: String?,
+    acciones: Set<AccionPublicacion>,
+    adjuntoRechazado: Boolean,
+    onAccion: (AccionPublicacion) -> Unit,
+    onRevisarPedidos: (() -> Unit)?,
+    onRevisionTerminada: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
-    var currentStep by remember { mutableStateOf(1) }
+    var currentStep by remember(uiState) { mutableStateOf(1) }
 
-    when (currentStep) {
+    when (if (fijarConfirmacion) 4 else currentStep) {
         1 -> CreateOrderStep1Content(
             uiState = uiState,
             onContinueClick = { currentStep = 2 },
@@ -127,8 +137,16 @@ fun CreateOrderFlowScreen(
         )
         4 -> CreateOrderStep4Content(
             uiState = uiState,
-            onBackClick = { currentStep = 3 },
-            onEditClick = { currentStep = 1 },
+            onBackClick = { if (puedeEditar()) currentStep = 3 },
+            onEditClick = { if (puedeEditar()) currentStep = 1 },
+            puedeEditar = !fijarConfirmacion,
+            publicando = publicando,
+            mensajePublicacion = mensajePublicacion,
+            acciones = acciones,
+            adjuntoRechazado = adjuntoRechazado,
+            onAccion = { if (fijarConfirmacion || currentStep == 4) onAccion(it) },
+            onRevisarPedidos = onRevisarPedidos,
+            onRevisionTerminada = onRevisionTerminada,
             modifier = modifier
         )
     }
@@ -143,6 +161,9 @@ fun CreateOrderStep1Content(
     var titleError by remember { mutableStateOf(false) }
     var detailsError by remember { mutableStateOf(false) }
     var tarifaError by remember { mutableStateOf(false) }
+    var categoriaError by remember { mutableStateOf(false) }
+    val moderacionTitulo = com.uttt.enverdelivery.app.data.moderacion.ModeracionTexto.error(uiState.orderTitle)
+    val moderacionDetalles = com.uttt.enverdelivery.app.data.moderacion.ModeracionTexto.error(uiState.specialInstructions)
     val scrollState = rememberScrollState()
 
     Column(
@@ -211,6 +232,15 @@ fun CreateOrderStep1Content(
             )
         }
 
+        if (categoriaError) {
+            Text(
+                text = "Selecciona una categoría para continuar.",
+                fontSize = 11.sp,
+                color = Color(0xFFDC2626),
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+
         Spacer(modifier = Modifier.height(20.dp))
 
         // --- CAMPO OBLIGATORIO: TÍTULO DEL PEDIDO (¿QUÉ TE URGE?) ---
@@ -245,9 +275,10 @@ fun CreateOrderStep1Content(
                     color = Color(0xFF94A3B8)
                 )
             },
-            isError = titleError,
+            isError = titleError || moderacionTitulo != null,
             supportingText = {
-                if (titleError) Text("El título del pedido es obligatorio", color = Color(0xFFDC2626), fontSize = 10.sp)
+                if (moderacionTitulo != null) Text(moderacionTitulo, color = Color(0xFFDC2626), fontSize = 10.sp)
+                else if (titleError) Text("El título del pedido es obligatorio", color = Color(0xFFDC2626), fontSize = 10.sp)
             },
             shape = RoundedCornerShape(16.dp),
             colors = createOrderInputColors(isError = titleError),
@@ -279,9 +310,10 @@ fun CreateOrderStep1Content(
                     color = Color(0xFF94A3B8)
                 )
             },
-            isError = detailsError,
+            isError = detailsError || moderacionDetalles != null,
             supportingText = {
-                if (detailsError) Text("Los detalles del pedido son obligatorios", color = Color(0xFFDC2626), fontSize = 10.sp)
+                if (moderacionDetalles != null) Text(moderacionDetalles, color = Color(0xFFDC2626), fontSize = 10.sp)
+                else if (detailsError) Text("Los detalles del pedido son obligatorios", color = Color(0xFFDC2626), fontSize = 10.sp)
             },
             shape = RoundedCornerShape(16.dp),
             colors = createOrderInputColors(isError = detailsError),
@@ -338,7 +370,7 @@ fun CreateOrderStep1Content(
 
         // --- FOTO O APUNTE DE REFERENCIA (OPCIONAL) ---
         Text(
-            text = "Foto o apunte de referencia (opcional)",
+            text = "Foto del producto (opcional)",
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF1E293B)
@@ -355,15 +387,17 @@ fun CreateOrderStep1Content(
         // --- BOTÓN CONTINUAR A UBICACIÓN (VALIDA CAMPOS OBLIGATORIOS) ---
         Button(
             onClick = {
-                val titleOk = uiState.orderTitle.isNotBlank()
-                val detailsOk = uiState.specialInstructions.isNotBlank()
+                val titleOk = uiState.orderTitle.isNotBlank() && moderacionTitulo == null
+                val detailsOk = uiState.specialInstructions.isNotBlank() && moderacionDetalles == null
                 val tarifaOk = isValidTarifa(uiState.tarifa)
-                if (titleOk && detailsOk && tarifaOk) {
+                val categoriaOk = !uiState.selectedCategory.isNullOrBlank()
+                if (titleOk && detailsOk && tarifaOk && categoriaOk) {
                     onContinueClick()
                 } else {
                     titleError = !titleOk
                     detailsError = !detailsOk
                     tarifaError = !tarifaOk
+                    categoriaError = !categoriaOk
                 }
             },
             shape = RoundedCornerShape(25.dp),
@@ -456,6 +490,31 @@ private fun OrderPhotoSection(
         pendingPhotoFile = null
     }
 
+    var errorGaleria by remember { mutableStateOf<String?>(null) }
+    val galeriaLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val destino = File(File(context.cacheDir, "order_photos"),
+                "pedido_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg")
+            when (val r = com.uttt.enverdelivery.app.data.pedido.ImportadorFoto.copiar(
+                { context.contentResolver.openInputStream(uri) }, destino)) {
+                is com.uttt.enverdelivery.app.data.pedido.ImportadorFoto.Resultado.Ok -> {
+                    errorGaleria = null
+                    onPhotoTaken(r.archivo.absolutePath)
+                }
+                is com.uttt.enverdelivery.app.data.pedido.ImportadorFoto.Resultado.Error ->
+                    errorGaleria = when (r.fallo) {
+                        com.uttt.enverdelivery.app.data.pedido.ImportadorFoto.Fallo.DEMASIADO_GRANDE ->
+                            "Esa imagen es demasiado grande. Elige otra o continúa sin foto."
+                        com.uttt.enverdelivery.app.data.pedido.ImportadorFoto.Fallo.VACIA ->
+                            "La imagen está vacía. Elige otra o continúa sin foto."
+                        else -> "No pudimos acceder a esa imagen. Elige otra o continúa sin foto."
+                    }
+            }
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -542,6 +601,9 @@ private fun OrderPhotoSection(
                         Text("Tomar otra", fontSize = 11.sp, color = Color.White)
                     }
                 }
+                TextButton(onClick = { galeriaLauncher.launch("image/*") }) {
+                    Text("Elegir de la galería", fontSize = 11.sp, color = EnverDarkGreen)
+                }
             } else {
                 Surface(
                     color = EnverBadgeBg,
@@ -563,14 +625,14 @@ private fun OrderPhotoSection(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "Tomar foto o subir captura",
+                    text = "Tomar foto o elegir de la galería (opcional)",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0F172A)
                 )
                 Text(
                     text = if (permissionDenied)
-                        "Permiso de cámara denegado: puedes continuar sin fotografía."
+                        "Permiso de cámara denegado: se necesita para fotografiar el producto. Actívalo en Ajustes."
                     else
                         "Ayuda a que traigan el conector o modelo exacto",
                     fontSize = 11.sp,
@@ -583,6 +645,13 @@ private fun OrderPhotoSection(
                     TextButton(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
                         Text("Volver a intentar", fontSize = 11.sp, color = EnverDarkGreen)
                     }
+                }
+
+                TextButton(onClick = { galeriaLauncher.launch("image/*") }) {
+                    Text("Elegir de la galería", fontSize = 12.sp, color = EnverDarkGreen)
+                }
+                errorGaleria?.let {
+                    Text(text = it, fontSize = 11.sp, color = Color(0xFFDC2626), textAlign = TextAlign.Center)
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
