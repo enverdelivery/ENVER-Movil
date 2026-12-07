@@ -389,3 +389,72 @@ Auditoría de verificación del slice FT-11 (`specs/FT-11-flujo-repartidor-sync-
 - FT-11 **no** añade SCA/SAST/pinning/R8: esos pendientes de §9.6 siguen abiertos con la misma condición (autorización humana / ejecución en Actions).
 - Las notificaciones son **locales del sistema** (sin FCM, sin tokens, sin red): el riesgo de exposición de datos queda en `NotificationManager` local; sin PII en el texto de la notificación («Nueva solicitud disponible (DEMO)»).
 - El repositorio DEMO comparte estado en memoria entre roles (mismo proceso): es el mecanismo de «sync» verificable hoy; **no** se afirma sincronización entre dispositivos (sin backend).
+
+---
+
+## 11. Auditoría 3ª — Metodología ponderada por nivel de evidencia (2026-12-07)
+
+> Sustituye a la fórmula §0.1 para las mediciones nuevas. Las cifras §9.2 (69,4 %) se conservan como historial y **no** son comparables con esta escala.
+
+### 11.1 Por qué se reemplaza la fórmula §0.1
+
+1. **Confundía configurado con verificado**: §9.1 marca «CI gates» y «suite de seguridad» como `implementado-verificado` mientras dice «ejecución pendiente hasta Actions».
+2. **No exigía código versionado**: el 2026-12-07 había 86 archivos de `app/src/main` y 48 de pruebas sin versionar (`git status`); la CI nunca podía haberlos verificado.
+3. **Filas obsoletas**: §1 afirma «sin NSC» y «`startDestination = WELCOME`», contradichos por el código actual.
+4. **Sin ponderación** y **sin la superficie nueva** (Media, push, ubicación, datos bancarios).
+5. Contaba un **SCA ficticio** como `parcial` (el plugin no existía y el paso terminaba en `|| true`).
+
+### 11.2 Escala de evidencia (fija; no se cambia tras medir)
+
+| Nivel | Significado | Valor |
+|---|---|---|
+| 0 | Ausente | 0,00 |
+| 1 | Implementado en código/archivo, sin ejecución | 0,25 |
+| 2 | Configurado (pipeline/build) y presente en el árbol de trabajo, sin evidencia de ejecución | 0,50 |
+| 3 | Ejecutado correctamente en local con evidencia archivada (XML, reporte, salida) | 0,75 |
+| 4 | Ejecutado en CI sobre código versionado **o** verificado en dispositivo físico, con evidencia enlazable | 1,00 |
+| E | Pendiente de validación externa (Backend/operación): se queda en el nivel alcanzado y se reporta aparte | — |
+
+`cumplimiento (%) = Σ(peso × valor) / Σ(peso) × 100`. Pesos: **3** = un fallo compromete cuenta, sesión o integridad del código; **2** = expone datos o debilita la detección; **1** = endurecimiento/higiene. **28 controles, Σ pesos = 58.** Prohibido quitar filas o cambiar pesos entre mediciones.
+
+### 11.3 Medición inicial (2026-12-07, antes de cualquier cambio)
+
+| # | Control | Peso | Nivel | Puntos | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Código y pruebas versionados | 3 | 1 | 0,75 | `git status`: 86 + 48 archivos `??` |
+| 2 | CI válida ejecutándose en PR | 3 | 2 | 1,50 | `ci.yml` de HEAD válido; sin evidencia de ejecuciones |
+| 3 | Detección de secretos | 2 | 2 | 1,00 | grep en `ci.yml` |
+| 4 | SAST | 3 | 0 | 0 | — |
+| 5 | SCA real | 3 | 0 | 0 | paso ficticio; `dependabot.yml` sin versionar |
+| 6 | Lint con umbral | 1 | 3 | 0,75 | `lintDebug` local: 0 errores |
+| 7 | Pruebas unitarias/integración | 2 | 3 | 1,50 | 659/0 fallos en local |
+| 8 | Suite de seguridad | 2 | 3 | 1,50 | 64/0 fallos en local |
+| 9 | Token cifrado | 3 | 3 | 2,25 | `KeystoreTokenStorage` + pruebas JVM |
+| 10 | HTTPS + NSC | 3 | 3 | 2,25 | `network_security_config.xml`, `SecurityRedTest` |
+| 11 | Pinning o riesgo aceptado formalmente | 2 | 0 | 0 | — |
+| 12 | Respaldos | 2 | 2 | 1,00 | exclusiones sin verificar en dispositivo |
+| 13 | R8/ofuscación | 2 | 0 | 0 | `optimization.enable = false` |
+| 14 | Logs sin PII y suprimidos en release | 2 | 2 | 1,00 | contenido limpio; `Log.d` activo en release |
+| 15 | Sesión (expiración, 401, logout servidor) | 3 | 3 | 2,25 | `SessionManagerTest`, `SecuritySesionTest` |
+| 16 | Aislamiento cuentas/roles (cliente) | 3 | 3 (E) | 2,25 | `AislamientoPorUsuarioTest`, `SecurityAislamientoTest` |
+| 17 | Validación de entradas y moderación de texto | 2 | 3 | 1,50 | `ModeracionTextoTest`, `SecurityEntradasTest` |
+| 18 | Carga/recuperación de imágenes | 2 | 2 (E) | 1,00 | subida real con 503; recuperación no implementada |
+| 19 | Componentes exportados y deep links | 2 | 3 | 1,50 | `AvisoPedidoEventoTest` |
+| 20 | Permisos mínimos en tiempo de ejecución | 2 | 2 | 1,00 | sin verificación en dispositivo |
+| 21 | FLAG_SECURE en datos sensibles | 1 | 0 | 0 | — |
+| 22 | Integridad/root | 1 | 0 | 0 | — |
+| 23 | Análisis del APK (MobSF) | 1 | 0 | 0 | — |
+| 24 | UI instrumentada en dispositivo | 2 | 1 | 0,50 | 1 prueba trivial ejecutada |
+| 25 | Integridad wrapper/actions | 1 | 1 | 0,25 | sin `distributionSha256Sum`; actions por etiqueta |
+| 26 | CD seguro (artefacto, SBOM, sin publicar) | 1 | 0 | 0 | — |
+| 27 | Eliminación de cuenta | 2 | 3 | 1,50 | `SecurityEliminarCuentaTest` |
+| 28 | Secretos fuera del repositorio | 2 | 4 | 2,00 | `git check-ignore`, `git ls-files` |
+| | **Total** | **58** | | **27,25 → 47,0 %** | |
+
+Línea base de ejecución (2026-12-07, `--rerun`): `assembleDebug` OK · `testDebugUnitTest` **659 pruebas / 78 clases / 0 fallos / 0 errores** · `lintDebug` 0 errores, 60 avisos, 2 hints.
+
+### 11.4 Cambios de la Fase 1 (2026-12-07)
+
+- `ci.yml`: eliminada la clave duplicada `contents: read`; eliminado el paso SCA ficticio; corregidos comentarios con codificación dañada.
+- `.gitignore`: se ignoran las salidas temporales de la raíz (`/*.txt`, `/parse_xml.py`, `/org/`). No se borró ningún archivo.
+- Se trabaja en la rama `chore/devsecops-hardening`. **El versionado (commit/push) queda pendiente de autorización específica del propietario.**

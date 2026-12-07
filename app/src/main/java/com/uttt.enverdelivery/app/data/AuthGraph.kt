@@ -23,6 +23,16 @@ import com.uttt.enverdelivery.app.data.session.Identidad
 import com.uttt.enverdelivery.app.data.session.KeystoreTokenStorage
 import com.uttt.enverdelivery.app.data.session.SessionManager
 
+// DevSecOps Fase 2 (2026-12-07): el diagnóstico técnico (op/etapa/http/duración)
+// solo se escribe en Logcat en compilaciones debug. En release el sumidero es una
+// función vacía, así que no se emite nada (además, R8 elimina Log.d/v/i con
+// -assumenosideeffects en proguard-rules.pro). El contenido del mensaje no cambia.
+internal fun registroDiagnostico(
+    tag: String,
+    habilitado: Boolean = com.uttt.enverdelivery.app.BuildConfig.DEBUG,
+    sumidero: (String, String) -> Unit = { t, m -> Log.d(t, m) }
+): (String) -> Unit = if (habilitado) { mensaje -> sumidero(tag, mensaje) } else { _ -> }
+
 // Punto único de composición de la autenticación (sin framework DI: fábrica
 // simple según constitución §A.6). Todas las pantallas comparten la MISMA
 // instancia para que login/guardado y cierre/limpieza operen sobre la misma
@@ -156,7 +166,7 @@ object AuthGraph {
         return gestor.capturarOperacion()?.let {
             AltaRescatista(usersApi(context), gestor, it,
                 autoriza = { texto, version -> reglas?.autoriza(texto, version) == true },
-                diagnostico = { mensaje -> Log.d("EnverAlta", mensaje) })
+                diagnostico = registroDiagnostico("EnverAlta"))
         }
     }
 
@@ -164,7 +174,7 @@ object AuthGraph {
         val gestor = sesion(context)
         return gestor.capturarOperacion()?.let {
             TelefonoPerfil(usersApi(context), gestor, it,
-                diagnostico = { mensaje -> Log.d("EnverAlta", mensaje) })
+                diagnostico = registroDiagnostico("EnverAlta"))
         }
     }
 
@@ -196,11 +206,11 @@ object AuthGraph {
         // Diagnóstico temporal en Logcat (sólo op/etapa/http-o-fallo/duración;
         // nunca cuerpos, credenciales, tokens ni identidad). Suficiente para
         // leer en el dispositivo por qué falla una petición de autenticación.
-        val api = AuthApi(diagnostico = { mensaje -> Log.d("EnverAuth", mensaje) })
-        val apiV1 = EnverApiV1(diagnostico = { mensaje -> Log.d("EnverOrders", mensaje) })
-        com.uttt.enverdelivery.app.data.pedido.PreparadorFoto.diagnostico = { mensaje -> Log.d("EnverFoto", mensaje) }
+        val api = AuthApi(diagnostico = registroDiagnostico("EnverAuth"))
+        val apiV1 = EnverApiV1(diagnostico = registroDiagnostico("EnverOrders"))
+        com.uttt.enverdelivery.app.data.pedido.PreparadorFoto.diagnostico = registroDiagnostico("EnverFoto")
         // FT-12: transporte compartido para users/me, orders y derivados.
-        val http = EnverHttp(diagnostico = { mensaje -> Log.d("EnverUsers", mensaje) })
+        val http = EnverHttp(diagnostico = registroDiagnostico("EnverUsers"))
         val ordersApi = com.uttt.enverdelivery.app.data.remote.OrdersApi(http)
         val deliveryApi = com.uttt.enverdelivery.app.data.remote.DeliveryApi(http)
         val mediaApi = com.uttt.enverdelivery.app.data.remote.MediaApi(http, gestor)

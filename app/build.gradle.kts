@@ -30,14 +30,17 @@ android {
         // el acceso de prueba/bypass fue retirado; no existe ninguna llave
         // alternativa de autenticación (sólo la API real).
         release {
-            optimization {
-                // FT-09 T-F1: se intentó enable=true → assembleRelease falla:
-                // "Cannot use optimization.enable=true without setting
-                // android.r8.gradual.support flag". Agregar ese flag requiere
-                // gradle.properties (prohibido sin autorización) → se revierte
-                // y queda como deuda pendiente (ver DEVSECOPS_AUDIT §deuda).
-                enable = false
-            }
+            // DevSecOps Fase 2 (2026-12-07): R8 (reducción + ofuscación) en release
+            // por la vía clásica isMinifyEnabled + proguardFiles, que NO requiere
+            // el flag android.r8.gradual.support en gradle.properties (FT-09 T-F1
+            // fallaba con optimization.enable=true). Solo afecta a release: debug,
+            // las pruebas y la app instalada en desarrollo no cambian.
+            // isShrinkResources sigue en false para no retirar recursos.
+            isMinifyEnabled = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
     compileOptions {
@@ -49,6 +52,15 @@ android {
         buildConfig = true
     }
 }
+
+// DevSecOps Fase 2 (2026-12-07) — SCA real: bloqueo de dependencias SOLO en los
+// classpaths que se empaquetan en el APK. Fija las versiones resueltas hoy (no
+// cambia ninguna) y genera app/gradle.lockfile, que analiza OSV-Scanner en CI.
+// Tras cambiar una dependencia (p. ej. PR de Dependabot), regenerar con:
+//   .\gradlew.bat :app:dependencies --configuration releaseRuntimeClasspath --write-locks
+//   .\gradlew.bat :app:dependencies --configuration debugRuntimeClasspath --write-locks
+configurations.matching { it.name == "releaseRuntimeClasspath" || it.name == "debugRuntimeClasspath" }
+    .configureEach { resolutionStrategy.activateDependencyLocking() }
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
