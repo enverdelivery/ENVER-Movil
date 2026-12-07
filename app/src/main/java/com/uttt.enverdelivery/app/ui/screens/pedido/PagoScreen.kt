@@ -430,10 +430,8 @@ fun PagoScreen(
                                 if (transferenciaDisponible && clabe != null) {
                                     Surface(
                                         onClick = {
-                                            val cm = context.getSystemService(
-                                                Context.CLIPBOARD_SERVICE
-                                            ) as ClipboardManager
-                                            cm.setPrimaryClip(ClipData.newPlainText("CLABE", clabe))
+                                            // CLABE marcada como sensible en Android 13+ (decisión DevSecOps 2026-12-07)
+                                            com.uttt.enverdelivery.app.data.seguridad.PortapapelesSensible.copiar(context, "CLABE", clabe)
                                             copiedClabe = true
                                         },
                                         color = Color.White,

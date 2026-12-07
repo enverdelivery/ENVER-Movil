@@ -1,5 +1,11 @@
 # ENVER — Changelog
 
+## DevSecOps — Decisiones del propietario (2026-12-07)
+
+- H21: el token FCM queda excluido de los respaldos (`backup_rules.xml`, `data_extraction_rules.xml`); el resto de los datos se sigue respaldando.
+- La CLABE copiada se marca como sensible en Android 13+ (`PortapapelesSensible`); la función de copiar no cambia.
+- Documentado y sin aplicar: plan de pinning con Backend, FLAG_SECURE en el pago, minSdk, pendientes de Backend (`docs/DEVSECOPS_AUDIT.md` §13).
+
 ## DevSecOps — Endurecimiento sin cambios funcionales (2026-12-07)
 
 - CI: Gitleaks, OSV-Scanner, Semgrep CE, CodeQL; actions fijadas por SHA; imágenes por digest; Dependabot con *cooldown*; bloqueo de dependencias (`app/gradle.lockfile`).

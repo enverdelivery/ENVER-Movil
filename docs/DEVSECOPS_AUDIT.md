@@ -515,7 +515,7 @@ Puntuación del APK release sin firmar: **52/100**, 0 rastreadores. La puntuaci�
 | ID | Severidad | Estado |
 |---|---|---|
 | H20 | Baja-media | **Corregido** (Fase 3) |
-| H21 | Baja | Abierto: `enver_fcm_token` (token FCM) no está excluido del respaldo. Al restaurarse en otro equipo quedaría un token obsoleto. Cambiar las reglas de respaldo requiere decisión (instrucción del propietario); propuesta: añadir `<exclude domain="sharedpref" path="enver_fcm_token.xml"/>` en ambos archivos + ampliar `SecurityBackupTest` |
+| H21 | Baja | **Corregido** (§13.1): `enver_fcm_token` excluido del respaldo con autorización del propietario |
 
 ### 12.5 Decisiones documentadas sin aplicar
 
@@ -571,3 +571,72 @@ Dependencias externas (E), fuera del porcentaje: autorización y aislamiento rea
 | `2291bc5` (Fases 3-4) | CI · CodeQL | ✅ success · ✅ success (runs 47786152482 / 47786152495) |
 
 Con la CI en verde sobre `2291bc5` (incluidos H20, la suite de seguridad y la descarga de Gradle con `distributionSha256Sum`), se confirma la medición final de §12.6: **52,75/58 = 90,9 %**. PR #9 sin fusionar: la integración en `main` requiere revisión y aprobación humana.
+
+## 13. Decisiones del propietario y cambios derivados (2026-12-07)
+
+Decisiones recibidas por escrito el 2026-12-07. Solo se aplican los cambios autorizados (H21 y la CLABE). Lo demás queda documentado.
+
+### 13.1 H21 — Token FCM excluido de los respaldos ✅ aplicado
+
+- Cambio: `<exclude domain="sharedpref" path="enver_fcm_token.xml" />` en `backup_rules.xml` (1) y en `data_extraction_rules.xml` (`cloud-backup` y `device-transfer`). No se tocó nada más.
+- Por qué: un token FCM restaurado en otro equipo sería un token obsoleto ligado al dispositivo original. Al no restaurarse, la app obtiene uno nuevo.
+- El resto de los datos se sigue respaldando: `SecurityBackupTest` verifica que las exclusiones son **exactamente** `enver_session_secure`, `enver_rescuer_secure` y `enver_fcm_token`, y que no hay ningún `<include>`, que limitaría el respaldo. También comprueba que el nombre del archivo en `FcmTokenStore` sigue coincidiendo con la regla.
+- No verificado en el dispositivo: ejecutar `bmgr` o `adb backup` exige cambiar el transporte de respaldo del teléfono o confirmar en pantalla. No se hizo para no alterar la configuración del teléfono.
+
+### 13.2 CLABE copiada como dato sensible ✅ aplicado
+
+- Cambio: `data/seguridad/PortapapelesSensible.kt` crea el `ClipData` y, solo en API ≥ 33, añade `ClipDescription.EXTRA_IS_SENSITIVE = true` a `description.extras`. En `PagoScreen.kt` se sustituyeron 4 líneas por la llamada al helper. El botón, el texto, la etiqueta («CLABE») y el aviso «copiado» no cambian.
+- El «Concepto» **no** se marca: no es un dato bancario y la autorización era solo para la CLABE.
+- Compatibilidad: `ClipDescription.setExtras` existe desde API 24 (= minSdk). La marca solo se añade en Android 13+, porque antes no existía. En versiones anteriores el comportamiento es idéntico al de antes.
+- Efecto en Android 13+: el sistema oculta el contenido en la vista previa del portapapeles. **Pegar funciona igual.**
+- Verificado en el OPPO (Android 13, API 33) con `PortapapelesDispositivoTest`: el texto y la etiqueta se conservan y la marca está presente. La prueba no escribe en el portapapeles del usuario.
+
+### 13.3 Certificate pinning — NO activado; riesgo actual y plan con Backend
+
+**Riesgo actual (bajo).** La app solo confía en las CA del sistema (`network_security_config`, sin CA de usuario) y prohíbe el tráfico en claro. Un atacante necesitaría un certificado mal emitido por una CA pública o un dispositivo rooteado con una CA instalada en el sistema. No hay pinning: si una CA pública fuera comprometida, la sesión (JWT de 15 minutos) podría interceptarse.
+
+**Condiciones del propietario para activarlo** (todas obligatorias):
+
+| # | Condición | Detalle / pregunta a Backend |
+|---|---|---|
+| 1 | Dominio propio | Hoy el host es `*.cloudfront.net`, compartido por todos los clientes de CloudFront. Se necesita un dominio de ENVER (p. ej. `api.<dominio>`) con un certificado propio en CloudFront |
+| 2 | Pin principal | SPKI SHA-256 de la CA que emite el certificado del dominio (con ACM: CA intermedia de Amazon), no de la hoja, que ACM rota sin aviso |
+| 3 | Pin de respaldo | Al menos uno de otra CA independiente (p. ej. otra raíz de Amazon Trust Services) o de una clave de reserva que Backend guarde fuera de línea |
+| 4 | Rotación | Backend avisa cualquier cambio de CA o de clave con **al menos una versión de la app de antelación**. La app publica el pin nuevo antes de que el servidor lo use |
+| 5 | Recuperación | `<pin-set expiration="…">` a 6-12 meses: al caducar, Android deja de exigir los pines (falla en abierto) y una app antigua no queda bloqueada para siempre. Además, mensaje claro de «actualiza la app» y despliegue gradual en Play |
+| 6 | Verificación | Prueba instrumentada: conexión con el certificado real ✅ y con un proxy de interceptación ❌. Medición de fallos de pin (sin datos personales) durante el despliegue |
+
+Hasta cumplir 1-6, el control 11 se queda en nivel 2.
+
+### 13.4 FLAG_SECURE — NO aplicado; riesgo y alternativas
+
+- **Decisión:** se preserva la captura de pantalla en el pago, porque sirve de comprobante.
+- **Riesgo que se acepta:** la CLABE y el concepto pueden quedar en capturas, en la miniatura de «Recientes» y al alcance de apps con permiso de grabar la pantalla. El usuario ve su propia información de pago y la CLABE es la del repartidor, que se comparte a propósito para la transferencia.
+- **Alternativas, todas sin aplicar y con necesidad de aprobación:**
+  1. `Activity.setRecentsScreenshotEnabled(false)` (API 33+): oculta solo la miniatura de «Recientes». **No bloquea las capturas.** Es la de menor impacto.
+  2. FLAG_SECURE solo en las pantallas donde el usuario **escribe** sus propios datos bancarios (alta del repartidor), no en la de pago.
+  3. Mostrar la CLABE enmascarada con un botón «ver». Cambia el diseño, así que no se recomienda sin decisión de UX.
+
+### 13.5 minSdk — sin cambios
+
+- **minSdk 24 (Android 7.0) se mantiene.** Ninguna medida de seguridad actual lo exige: AES-GCM con AndroidKeyStore funciona desde API 23, `network_security_config` desde API 24 y `setExtras` del portapapeles desde API 24.
+- El aviso de MobSF («instalable en versiones sin parches») es genérico.
+- Subirlo solo se justificaría si una medida concreta lo exigiera (p. ej. Play Integrity con requisitos de nivel de API, o mitigaciones de API 26+), tras revisar en Play Console qué porcentaje de usuarios reales quedaría fuera.
+
+### 13.6 Pendientes de Backend (no simulados; contratos HTTP sin cambios)
+
+| Tema | Estado observado | Lo que se necesita de Backend |
+|---|---|---|
+| Intermitencia de la API | `/health` → 200, pero `/api/v1/*` alterna **503 `temporarily_unavailable`** y 401 (2026-12-07, ~08:35 UTC, `traceId` 82f25372fb0541dcdf3eaa9032da4f5b) | Causa raíz (¿base de datos? ¿dependencia?), SLA y página de estado; que `/health` refleje las dependencias |
+| Subida de fotos | `PUT /media/{id}/upload` → 503 tras reservar con 201 | Causa con el `traceId`; límites reales de tamaño y tipo |
+| FCM / push | Sin `google-services.json` ni endpoint para registrar el token; sin emisor | Endpoint de registro y borrado del token, emisor de notificaciones y proyecto Firebase |
+| Moderación | Solo local (texto); imágenes sin moderar | Moderación autoritativa de texto e imágenes en el servidor y códigos de error en el contrato |
+| Play Integrity | Sin verificación | Endpoint que valide el veredicto de integridad en el servidor (una comprobación solo local es evadible) |
+| Cuenta de pruebas | No existe | Cuenta institucional de QA (solicitante + repartidor) en un entorno no productivo, para probar los flujos completos en el teléfono |
+| Pinning | §13.3 | Dominio propio y política de rotación de certificados |
+
+### 13.7 Medición
+
+Sin cambio en el porcentaje: **52,75/58 = 90,9 %**.
+- H21 y la CLABE refuerzan los controles 12 y 18, que ya estaban en su nivel.
+- Las decisiones sobre pinning (11) y FLAG_SECURE (21) quedan formalizadas, pero no se suben de nivel porque no hay implementación ni evidencia nueva.

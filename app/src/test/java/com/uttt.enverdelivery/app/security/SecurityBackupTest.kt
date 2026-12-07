@@ -1,5 +1,7 @@
 package com.uttt.enverdelivery.app.security
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,7 +15,10 @@ import org.junit.Test
  */
 class SecurityBackupTest {
 
-    private val prefsSensibles = listOf("enver_session_secure", "enver_rescuer_secure")
+    // H21 (2026-12-07): se añade el token FCM; el resto de datos se sigue respaldando.
+    private val prefsSensibles = listOf("enver_session_secure", "enver_rescuer_secure", "enver_fcm_token")
+    private val excludeRegex = Regex("""<exclude\s+domain="([^"]+)"\s+path="([^"]+)"\s*/>""")
+    private fun sinComentarios(xml: String) = xml.replace(Regex("""<!--[\s\S]*?-->"""), "")
 
     @Test
     fun backup_rules_excluye_prefs_sensibles() {
@@ -38,6 +43,30 @@ class SecurityBackupTest {
             val ocurrencias = xml.split("path=\"$pref.xml\"").size - 1
             assertTrue("$pref debe excluirse en cloud y transfer (2); hay $ocurrencias", ocurrencias == 2)
         }
+    }
+
+    @Test
+    fun las_exclusiones_son_exactamente_las_prefs_sensibles_y_no_hay_includes() {
+        // Un <include> limitaría el respaldo a lo incluido y una exclusión de más dejaría
+        // fuera datos del usuario: ambas cosas alterarían el respaldo del resto de datos.
+        val esperadas = prefsSensibles.map { "sharedpref:$it.xml" }.toSet()
+        val backup = sinComentarios(SecurityTestSupport.xmlFile("backup_rules.xml").readText())
+        assertEquals(esperadas, excludeRegex.findAll(backup).map { "${it.groupValues[1]}:${it.groupValues[2]}" }.toSet())
+        assertFalse(backup.contains("<include"))
+        val extraccion = sinComentarios(SecurityTestSupport.xmlFile("data_extraction_rules.xml").readText())
+        assertFalse(extraccion.contains("<include"))
+        for (seccion in listOf("cloud-backup", "device-transfer")) {
+            val cuerpo = Regex("""<$seccion[^>]*>([\s\S]*?)</$seccion>""").find(extraccion)!!.groupValues[1]
+            assertEquals("Exclusiones en $seccion", esperadas,
+                excludeRegex.findAll(cuerpo).map { "${it.groupValues[1]}:${it.groupValues[2]}" }.toSet())
+        }
+    }
+
+    @Test
+    fun el_nombre_del_archivo_del_token_fcm_coincide_con_la_regla() {
+        val fuente = java.io.File(SecurityTestSupport.srcMain, "java/com/uttt.enverdelivery/app/data/push/FcmTokenStore.kt").readText()
+        assertTrue("FcmTokenStore cambió de archivo: actualiza las reglas de respaldo",
+            fuente.contains("PREFS = \"enver_fcm_token\""))
     }
 
     @Test

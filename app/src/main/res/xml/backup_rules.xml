@@ -10,4 +10,6 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="enver_session_secure.xml" />
     <exclude domain="sharedpref" path="enver_rescuer_secure.xml" />
+    <!-- H21 (2026-12-07): token FCM; restaurado en otro equipo sería obsoleto. -->
+    <exclude domain="sharedpref" path="enver_fcm_token.xml" />
 </full-backup-content>
