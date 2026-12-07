@@ -25,6 +25,21 @@
 4. Cobertura OWASP: se evalúa **Top 10 web/API** y **OWASP Mobile Top 10** solo donde hay evidencia en el cliente ENVER; lo que depende de AWS/CloudFront/backend se marca `no verificado` con la causa.
 5. Un control solo es `implementado-verificado` si: (a) el archivo/línea existe, (b) no se contradice con otro hallazgo, y (c) la verificación es inspección o comando ejecutado (no “debe funcionar”).
 
+### 0.1 Fórmula de cumplimiento (FT-09 T-A1 — obligatoria para el % del encargo)
+
+> Regla de aprobación de producto (2026-11-29): el porcentaje se publica **solo** con esta fórmula y sus componentes a la vista.
+
+```
+cumplimiento (%) = controles cumplidos-verificados / controles aplicables × 100
+```
+
+- **Numerador**: solo controles en estado `implementado-verificado`.
+- **Denominador (aplicables)**: `implementado-verificado` + `parcial` + `ausente` + `no verificado`.
+- **Parciales y no verificados** cuentan en el denominador y **NO** en el numerador (nunca se promueven por “casi”).
+- **`no aplicable`** se excluye del denominador (no es control de esta app hoy).
+- Prohibido: eliminar filas para subir el %, cambiar la fórmula después de medir, o mezclar severidades (el % no pondera por impacto; las severidades se reportan aparte, §4).
+- Cada control del numerador exige **evidencia** (ruta o comando) en la tabla §1; sin evidencia = `no verificado`.
+
 ---
 
 ## 1. Matriz de controles (evidencia real)
@@ -269,3 +284,108 @@ Conclusión honesta: **0/18** completan E2E; los GET ya no son 503 globales (cam
 - Cero cambios de código de producción, Manifest, Gradle, dependencias o permisos.  
 - Únicos cambios de documentos en la fase de revisión SDD: correcciones respaldadas en `specs/FT-07-integracion-api-v1/{spec,tasks}.md` (ruta R2, estado de dispositivo, conteo de tareas) y creación de este informe.  
 - Sin commits, push, merge ni reset.
+
+---
+
+## 9. Auditoría 2ª — FT-09 (fecha de evidencia: 2026-11-29)
+
+> Aplica la fórmula del **§0.1**. Alcance: mismo árbol versionable, re-evaluación post-FT-09. Sigue **sin** ser pentest ni aprobación de seguridad.
+
+### 9.1 Transiciones de estado desde la 1ª auditoría (2026-11-25 → 2026-11-29)
+
+| Control | Antes | Ahora | Evidencia del cambio |
+|---|---|---|---|
+| NSC / cleartext | `ausente` | `parcial` | `app/src/main/res/xml/network_security_config.xml` + atributo en Manifest; cleartext deny verificado; **pinning sigue ausente** (evaluado, no implementado: rotación/failover requiere operación) |
+| `allowBackup` / rules de backup | `parcial` (rules vacías) | `implementado-verificado` | `backup_rules.xml` y `data_extraction_rules.xml` excluyen `enver_session_secure` y `enver_rescuer_secure`; verificado por `SecurityBackupTest` + inspección. Restauración en dispositivo: **no verificada** (limitación) |
+| SCA / Dependabot | `no verificado` (sin config) | `parcial` | `.github/dependabot.yml` (gradle + github-actions, semanal, sin auto-merge). Ejecución real pendiente hasta Actions |
+| Minify / R8 | `ausente` | `ausente` (intento documentado) | `optimization.enable=true` → `assembleRelease` **falla**: falta `android.r8.gradual.support` (requiere `gradle.properties`, prohibido sin autorización) → **revertido a false**; deuda abierta |
+| CI gates | `implementado-verificado` | `implementado-verificado` | `ci.yml` conserva secret-scan/assemble/test/lint **y añade** paso visible `Suite de seguridad`; ejecución pendiente hasta Actions |
+
+**Filas nuevas (2)**: (a) suite de pruebas de seguridad automatizada → `implementado-verificado`; (b) UX «Eliminar cuenta» sin efectos destructivos → `implementado-verificado`.
+
+### 9.2 Conteo y % (fórmula §0.1)
+
+- **Filas totales**: **38** (36 previas + 2 nuevas).
+- `implementado-verificado` = **25** · `parcial` = **7** · `ausente` = **2** · `no verificado` = **2** · `no aplicable` = **2** → 25+7+2+2+2 = 38.
+- **Aplicables (denominador)** = 38 − 2 `no aplicable` = **36**.
+- **`cumplimiento = 25 / 36 × 100 = 69,4 %`**.
+- Evolución: 1ª auditoría con la misma fórmula → 22/34 = **64,7 %** → **+4,7 puntos**.
+- Los 11 no-cumplidos: 7 `parcial` + 2 `ausente` + 2 `no verificado` (todos en el denominador).
+
+### 9.3 Cobertura OWASP MASVS / Mobile Top 10 (cliente)
+
+| Área | Estado |
+|---|---|
+| MASVS-STORAGE / M2 | Token cifrado AES-GCM; prefs sensibles excluidas de backup → mejora, sigue `parcial` (allowBackup=true) |
+| MASVS-NETWORK / M3 | HTTPS + 3xx no seguido + timeouts + **NSC cleartext deny** → `parcial` (sin pinning) |
+| MASVS-PLATFORM / M1 | Permisos mínimos + FileProvider restringido; runtime permissions **sin verificar en device** → `parcial` |
+| MASVS-CRYPTO / M5 | AES-256/GCM Keystore → `implementado-verificado` |
+| MASVS-AUTH / M4 | Validación fuerte + expiración + logout real → `implementado-verificado` (cliente) |
+| MASVS-CODE / M7, M9 | Lint 0 errores + suite seguridad; **sin R8**, sin SAST extra → `parcial` |
+| MASVS-RESILIENCE / M8 | Sin root/tamper → `ausente` (bajo) |
+| Mobile Top 10 | Ver tabla §3 actualizada: M2/M3 mejoran, resto igual |
+
+### 9.4 Vulnerabilidades por severidad (revisión 2ª)
+
+- **Crítico**: **0** identificadas.
+- **Alto**: **1** → backup (ahora con prefs excluidas; restos: `allowBackup=true` para otras prefs sin datos sensibles conocidos) — baja a **Medio-residual**.
+- **Medio**: NSC sin pinning · R8 ausente · SCA sin ejecutar · SAST solo Lint · instrumentadas sin correr · artefactos de build sin ignorar.
+- **Bajo/Info**: sin root detection · sin pinning · arranque en Welcome · 0 MCP.
+
+### 9.5 Pruebas ejecutadas (evidencia de comandos)
+
+| Comando | Resultado |
+|---|---|
+| `.\gradlew.bat :app:compileDebugKotlin` | BUILD SUCCESSFUL |
+| `.\gradlew.bat :app:testDebugUnitTest` | **190 tests, 22 suites, 0 fallos** (baseline 133 → **+57**; suite `app.security.*` = seguridad) |
+| `.\gradlew.bat :app:testDebugUnitTest --tests "com.uttt.enverdelivery.app.security.*"` | BUILD SUCCESSFUL (paso de CI replicado localmente) |
+| `.\gradlew.bat :app:assembleDebug` | BUILD SUCCESSFUL |
+| `.\gradlew.bat :app:lintDebug` | **0 errores, 34 warnings, 1 hint** (baseline 0/28/1; +6 = iconos AutoMirrored deprecados preexistentes de FT-08) |
+| `.\gradlew.bat :app:assembleRelease` (R8 enable=true) | **FALLA** (flag `android.r8.gradual.support`) → revertido |
+| `adb devices -l` | **1 dispositivo: `R5CY20EEL7V` (SM-S926B)** — corrige el "vacío" de la 1ª auditoría; `connectedDebugAndroidTest` **sigue sin ejecutarse** |
+
+### 9.6 Pendientes por riesgo (ordenados)
+
+1. **Medio — R8 release**: requiere autorización para escribir `android.r8.gradual.support` en `gradle.properties` (o aceptar config de AGP 9). Deuda abierta.
+2. **Medio — SCA/CodeQL no ejecutados**: Dependabot+CI configurados; resultados reales solo cuando Actions corra en el PR. CodeQL/Kotlin SAST: evaluado, **no** implementado (A06/A08 siguen `no verificado`/`parcial`).
+3. **Medio — instrumentadas con device disponible**: ~~comando `.\gradlew.bat :app:connectedDebugAndroidTest` pendiente~~ → **ejecutado 2026-12-03 con éxito (1/0 en SM-S926B, ver §10.1)**; queda solo la verificación manual de permisos runtime M1 en dispositivo.
+4. **Medio — pinning TLS**: evaluado como no recomendable hoy sin operación de rotación; queda decisión de producto.
+5. **Bajo — eliminación completa de cuenta (T-D4)**: hoy solo UX honesta; la eliminación real (datos + dependencias backend) **está pendiente de aprobación y de contrato**; no existe endpoint.
+6. **Bajo — artefactos de build sin ignorar** en `.gitignore` (riesgo de commit accidental).
+
+### 9.7 Evaluación CodeQL / Kotlin SAST (T-E3)
+
+- **Opción A — CodeQL GitHub (gratis para repos públicos/privados con Actions)**: config pura (workflow `codeql.yml` con `languages: kotlin`); **declarada NO ejecutada** hasta que Actions corra. Riesgo de config: requiere `security-events: write` (permiso adicional al `contents: read` actual).
+- **Opción B — detekt/ktlint como SAST ligero**: **descartada** por ahora: añadiría dependencias nuevas (constitución §A.13, cero deps sin aprobación).
+- **Decisión**: no se añade workflow de CodeQL en este slice (evita ampliar permisos sin revisión de seguridad); queda como pendiente de aprobación con la opción A. El Lint actual + suite de seguridad cubren lo verificable localmente.
+
+## 10. Verificación FT-11 (2026-12-03) — flujo repartidor + sync + notificaciones
+
+Auditoría de verificación del slice FT-11 (`specs/FT-11-flujo-repartidor-sync-devsecops/`). No cambia la fórmula §0.1 ni la métrica §9 (siguen vigentes: **69,4 %**); añade evidencia de ejecución y actualiza el pendiente §9.6-3.
+
+### 10.1 Gates ejecutados (evidencia real)
+
+| Comando | Resultado |
+|---|---|
+| `.\gradlew.bat :app:compileDebugKotlin` | **EXIT=0** |
+| `.\gradlew.bat :app:testDebugUnitTest` | **284 tests, 41 suites, 0 fallos** (+46 vs cierre FT-10: 238) |
+| `.\gradlew.bat :app:assembleDebug` | **EXIT=0** |
+| `.\gradlew.bat :app:lintDebug` | **0 errores, 38 warnings, 1 hint** (idéntico al cierre FT-10: sin regresiones nuevas) |
+| `.\gradlew.bat :app:connectedDebugAndroidTest` | **EXIT=0 — 1 test, 0 fallos en `SM-S926B` (Android 17)**: 1ª ejecución instrumentada real del proyecto (pasa el pendiente §9.6-3; el test es `ExampleInstrumentedTest`, la verificación manual de permisos M1 sigue pendiente) |
+| `adb devices -l` | **1 dispositivo: `R5CY20EEL7V` (SM-S926B)** |
+
+### 10.2 Escaneos de cierre (FT-11)
+
+| Escaneo | Resultado |
+|---|---|
+| Secretos en archivos nuevos FT-11 (API keys/tokens/passwords) | **0** (única coincidencia = comentario «sin secretos» en `SolicitudNotifier.kt`) |
+| `Log.*`/`println` en archivos FT-11 | **0** |
+| URLs externas nuevas en UI rescuer (fuera de CAPEND) | **0** |
+| Dependencias nuevas/actualizadas en FT-11 | **0** (sin tocar `libs.versions.toml` ni versiones del stack) |
+| Permisos nuevos | Solo `POST_NOTIFICATIONS` declarado en el Manifest (requerido por las notificaciones DEMO locales; request runtime en el switch «En guardia», API 33+) |
+
+### 10.3 Nota sobre alcance DevSecOps de FT-11
+
+- FT-11 **no** añade SCA/SAST/pinning/R8: esos pendientes de §9.6 siguen abiertos con la misma condición (autorización humana / ejecución en Actions).
+- Las notificaciones son **locales del sistema** (sin FCM, sin tokens, sin red): el riesgo de exposición de datos queda en `NotificationManager` local; sin PII en el texto de la notificación («Nueva solicitud disponible (DEMO)»).
+- El repositorio DEMO comparte estado en memoria entre roles (mismo proceso): es el mecanismo de «sync» verificable hoy; **no** se afirma sincronización entre dispositivos (sin backend).

@@ -85,7 +85,7 @@
 - "¿Dónde te llevamos el auxilio?" (24sp) + subtexto 2 líneas (12sp muted).
 - Buscador: `Search` verde, placeholder "Buscar lugar cercano (Ej. Biblioteca, Cafetería...)", fondo blanco, borde verde al focus / 0xFFE2E8F0 fuera, `ImeAction.Search`; trailing = `CircularProgressIndicator` verde 18dp buscando o `IconButton` de búsqueda. Resultados en Surface blanca 16dp esquinas + borde: dirección (12sp SemiBold) y línea secundaria (10sp muted).
 - Chips estáticos: "Edificio B (Seleccionado)" (verde, icono `Check` blanco) y "Edificio A" (blanco, borde gris).
-- Mapa real de Google (`GoogleMap`): 240dp alto, 24dp esquinas; `MapProperties(isMyLocationEnabled = permiso)`, zoom controls off, compass off; `onMapClick` pone/mueve el pin (Marker por defecto del SDK); overlay "📌 14 rescatistas activos cerca" (blanco alfa 0.9, 10sp Bold verde oscuro, esquinas 10dp) arriba-izquierda; banda inferior flotante `EnverDarkGreen` 20dp esquinas con punto verde y texto = dirección o "Toca el mapa para seleccionar el punto de entrega" (11sp Bold blanco).
+- Mapa real (**MapLibre + OpenFreeMap**, sin API key — migrado el 2026-12-04 desde `GoogleMap`/Google Maps; **mismos valores de layout**): 240dp alto, 24dp esquinas; `AndroidView` con `MapView` (estilo OpenFreeMap Liberty `https://tiles.openfreemap.org/styles/liberty`); el click pone/mueve el pin (`addOnMapClickListener` + `MarkerOptions`); overlay "📌 14 rescatistas activos cerca" (blanco alfa 0.9, 10sp Bold verde oscuro, esquinas 10dp) arriba-izquierda; banda inferior flotante `EnverDarkGreen` 20dp esquinas con punto verde y texto = dirección o "Toca el mapa para seleccionar el punto de entrega" (11sp Bold blanco).
 - Sin permiso: "Permite la ubicación para ver tu posición actual en el mapa." (11sp muted); tocar el mapa (si no hay permiso) pide permisos.
 - "Detalle para tu repartidor" (`EditLocation`) + campo con placeholder "Salón 302 - Fila del fondo junto a la ventana".
 - "TUS LUGARES HABITUALES" (11sp Bold muted) + tarjeta única 16dp esquinas: círculo `EnverBadgeBg` 36dp con "🏛️", "Mi salón habitual (Edif B - 302)" (12sp Bold) + "Piso 3 · Facultad de Ingeniería" (10sp), `CheckCircle` verde si seleccionada / `RadioButtonUnchecked` gris; borde verde/gris. **Selección inicial: el primero** (`selectedHabitualPlace ?: first`).
@@ -178,7 +178,7 @@ Tipografía: `Type.kt` define solo `bodyLarge` (16sp/24sp lineHeight); el resto 
 3. Home completo (scroll, imagenes de tarjetas, banner, estados vacíos).
 4. Secciones Pedidos y Perfil (placeholders).
 5. Paso 1: validaciones con errores visibles; cámara en runtime (tomar foto, preview, Quitar/Tomar otra; permiso denegado).
-6. Paso 2: **mapa con API key** (hoy sin clave se renderiza vacío — ejecutar con `MAPS_API_KEY` seteada), pin al tocar, ubicación actual al aceptar permiso, Geocoder con resultados.
+6. Paso 2: **mapa MapLibre/OpenFreeMap** (sin API key desde el 2026-12-04; antes requería `MAPS_API_KEY`), pin al tocar, ubicación actual al aceptar permiso, Geocoder con resultados.
 7. Paso 3: selección y botón habilitado.
 8. Rotación de pantalla / cambio de config en MainScaffold — documentar el comportamiento actual (se pierde la sección activa y el borrador con `remember`) ANTES de decidir si es un comportamiento a preservar o una regresión a corregir con aprobación.
 

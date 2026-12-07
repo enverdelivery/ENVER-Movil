@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PENDIENTE (decisión D2): versión de reglas para el alta de repartidor.
+  VACÍA A PROPÓSITO: sin ella la app no envía ninguna inscripción.
+  El texto de las reglas NO va aquí: es el que muestra el paso 1 (RescuerReglas).
+  Completar solo con la versión que Backend y Producto confirmen para ese texto
+  y entorno. El valor de DEV (academic-v1) vive solo en src/debug. Ni el ejemplo del contrato ni el número local de la
+  app están autorizados.
+-->
+<resources>
+    <string name="enver_rescuer_rules_version" translatable="false"></string>
+</resources>

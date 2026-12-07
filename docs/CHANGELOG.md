@@ -1,5 +1,91 @@
 # ENVER — Changelog
 
+## FT-13 — Alta de rescatista: finalizar el Paso 2 (2026-12-05)
+
+- A solicitud expresa del propietario en esta conversación, finalizar el Paso 2 es la acción de inscripción y sustituye el CTA separado «Enviar inscripción», sin añadir CTA ni pantalla de autorización. Se reutilizan «Completar tu perfil de repartidor» (con la validación existente) y «Omitir por ahora» (sin datos bancarios), sin modificar `RescuerBankScreen`, campos ni validaciones.
+- El host controla el checkbox de reglas por sesión y par: desmarcado no avanza, marcado llega al Paso 2 sin D2. Flecha/Back desde el Paso 2 conservan la marca dentro del flujo; salir o rechazar la limpia. No se persiste la marca ni se conserva el borrador bancario entre pantallas.
+- Sin reglas autorizadas, aviso temporal al finalizar y **cero POST**; con fixture autorizado, una acción con guard, GET previo, un POST y GET posterior. No se añadió un mecanismo externo ni hay endpoint de reglas. D2 sigue pendiente del texto y versión canónicos y del mecanismo de entrega confirmado; C2 exige `acceptedRules: true` y `rulesVersion`. El flag vigente no se probó; los 503 históricos no equivalen al aviso local. [Auditoría §13.2](INTEGRACION_BACKEND_AUDIT.md#132-alta-de-rescatista-finalizacion-del-paso-2).
+- Gate aportado: `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` → **BUILD SUCCESSFUL (3m31s)**; XML **536 pruebas / 59 suites / 0 fallos, errores u omisiones**, lint **0 errores**, `git diff --check` limpio. `visual-preservation` señaló estáticamente la diferencia frente al CTA histórico; la solicitud del propietario no acredita equivalencia ni cierre visual. Sin DEV, instrumentación ni instalación; sin cierre de FT-13.
+
+## FT-13 — Alta de rescatista: T2.4/T2.5, evidencia local anterior (2026-12-05)
+
+- `UsersApi` exige versión explícita en el método heredado sin consumidores productivos y comparte la validación ASCII; `academic-v1` ya no es el valor por defecto. Si un POST ambiguo se concilia con GET `false`, `AltaRescatista` conserva el problema normalizado y `RescuerFlowHost` muestra un mensaje seguro sin habilitar la cuenta.
+- `AltaRescatistaTest`: cliente normal con el ejemplo (solo GET), POST 200 → GET `false` y POST 503 → GET `false`. `UsersApiContractTest`: 200 con versión explícita. Gate aportado: `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` → **BUILD SUCCESSFUL (4m4s)**, **535 pruebas / 59 suites / 0 fallos, errores u omisiones**, lint **0 errores**. APK parcial, no instalado.
+- [Auditoría §13.1](INTEGRACION_BACKEND_AUDIT.md#131-alta-de-rescatista-bloqueo-antes-del-post): sin fixture el aviso se genera antes del POST, no es un nuevo 503. D2 sigue sin fuente contractual para el par de reglas y su entrega en DEV; los tres 503 históricos siguen sin diagnóstico. PATCH T1.1/T1.2 no implementado (D1); correlación D4 solo en loopback. Sin cierre de FT-13.
+
+## FT-13 — Evidencia parcial, sin cierre (2026-12-05)
+
+- [Registro T7.3 y trazabilidad](INTEGRACION_BACKEND_AUDIT.md#13-ft-13-verificacion-parcial): gate exacto verificado por el agente principal, **BUILD SUCCESSFUL (24s)**, **532 JVM / 59 suites / 0 fallos, errores u omisiones**, lint **0 errores**. APK parcial identificado por SHA-256, no instalado. Preservación solo estática.
+- El propietario decidió «Mantener alcance actual»: sin más cambios funcionales, T6.1–T6.3 abiertas. P sigue bloqueado; D2/D4 y diagnóstico de los 503 históricos quedan pendientes. Sin ronda física, aceptación humana de Fase C ni cierre de FT-13.
+
+## FT-13 — Preparación para revisión humana
+
+- Se revalidó la línea base Android: build, 422 pruebas JVM y lint sin errores. [Seguimiento técnico de FT-13](INTEGRACION_BACKEND_AUDIT.md#seguimiento-ft-13-antes-de-aprobación): límites de cobertura de Enrollment y PATCH, correlación HTTP pendiente y eventos repetidos de notificación. Sin implementación aceptada; ronda física reservada para el APK final.
+
+## FT-12 — Auditoría documental integral P0–P10 (2026-12-04)
+
+- Se consolidaron el contraste de catálogos, la matriz de brechas y responsables, el contrato de media e imágenes y el reporte de los tres 503 de alta en la [auditoría §12](INTEGRACION_BACKEND_AUDIT.md#12-auditoría-integral-ft-12-p0p10). La guía anterior se conserva con aviso de supersesión. No hay cambios funcionales.
+- El agente principal verificó solo Oppo por ADB (APK distinto del local, sin instalar), `/health` 200 como liveness y gate **BUILD SUCCESSFUL (12s)**, unitario **UP-TO-DATE**, XML previos **422/55/0** y lint **0 errores**. El Logcat solo acredita los códigos de alta, no su causa ni la elegibilidad resultante.
+- La suite JVM existente se reejecutó por separado con éxito. [FT-13 Backend 2.0](../specs/FT-13-backend-20/spec.md) queda como borrador, sin cambios de producción.
+- Quedan abiertos el diagnóstico backend, la revisión SDD de las correcciones y las pruebas físicas. No se certifica E2E, FCM ni producción.
+
+## FT-12, slice P0–P4: alta, aviso local y nombre del solicitante (2026-12-04)
+
+- **P0 · Alta de repartidor:** el CTA de bienvenida antes enviaba el enrollment y un fallo de perfil podía reiniciar la primera visita. Ahora se distingue teléfono ausente de teléfono no verificado y se envía el `POST` antes de bienvenida. Solo `Ok` con `rescuerEnabled=true` persiste el alta por cuenta y muestra bienvenida; su CTA solo navega. `GET /users/me/rescuer-status` recupera el alta al reabrir. El estado local no autoriza `accept`. La edición de teléfono desde Perfil queda pendiente por separado: hoy no existe en esa pantalla.
+- **P1 · Aviso local:** `orderId` y rol `rescuer` viajan en un `PendingIntent` con URI única por pedido. `MainScaffold` no consume el ID antes de tiempo; onboarding lo deja pendiente hasta Home. Home consulta `GET /orders/{id}` independientemente del feed, valida el ID y la asignación para pedidos no publicados que se puedan abrir, y muestra el error del aviso por separado.
+- **P2 · Nombre:** `OrderDetail.requesterName` se propaga al modelo y al detalle de repartidor. El refresh solo conserva el nombre anterior si es el mismo ID y el detalle no trae uno.
+- **P3 · Gate ejecutado:** `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --max-workers=2` → **BUILD SUCCESSFUL (3m55s)**, tras intentos expirados a 300/360 s. XML: **422 pruebas, 55 suites, 0 fallos/errores/saltos**; lint: **0 errores**. Nuevos casos en `OrdersApiContractTest` y `PedidoDetalleSolicitanteMapperTest` (+8 netas); dedup y contrato `UsersApi` ya existían.
+- **P4 · Evidencia y pendientes:** revisión visual solo estática, sin capturas; el baseline no inventaría los frames de repartidor. Sin prueba instrumentada ni E2E en este slice. Pendiente Oppo→Samsung (un solo dispositivo ADB): confirmar cuenta/flag del backend y `200` con `rescuerEnabled=true`, tap en frío y caliente, y nombre real. Deuda preexistente sin corregir: polling activo al abrir detalle interno y error de push `requester` con una selección previa. Sin firma humana ni commits/push/PR. Ver [auditoría §11D](INTEGRACION_BACKEND_AUDIT.md#11d-ft-12-slice-p0p4-alta-aviso-local-y-nombre-del-solicitante).
+
+## P0 aceptación + P1 latencia de aviso (2026-12-04)
+
+Hechos verificados con gates reales. Sin commits/push/PR.
+
+- **P0 «Tomar este rescate»:** causa raíz = mensaje de elegibilidad renderizado **dos veces** (gate estático + `mensajeError` del host) y accept **nunca invocado** cuando `rescuerEnabled` era `null`/`false` con el botón aún habilitado. Fix: `ElegibilidadAceptar` (fuente única de mensaje; `false` → botón off; `null` → **reconsulta** `rescuer-status` y solo acepta si el servidor devuelve `true`). Home: «Revisar elegibilidad» (`null`) vs «Reintentar inscripción» (`false`). Sin aceptación simulada ni bypass.
+- **P1 latencia:** traza = polling de feed 5 s (solo pantalla visible) + 2 GET secuenciales; FCM bloqueado (sin `google-services.json`/registro/emisor). Optimización: `listarDisponibles` + `listarAsignados` **en paralelo** (ciclo `5 s + max(T1,T2)`); intervalo sin cambios (sin medición en dispositivo).
+- **Tests:** `ElegibilidadAceptarTest` (6 casos: true/false/null/DEMO/sin-duplicado).
+- **Gates:** `assembleDebug` + `testDebugUnitTest` + `lintDebug` → **414 tests / 0 failures / 54 suites · lint 0 errors**.
+- **Pendiente:** E2E físico Oppo→Samsung; cuenta Samsung con `rescuerEnabled=true` en servidor; medición de latencia en hardware; push FCM; T7.2; sin commits/push/PR.
+
+## Cierre P5–P8 + contrato nuevo (2026-12-04)
+
+Hechos verificados con gates reales. Sin commits/push/PR.
+
+- **Recompensa restaurada:** `POST /orders/{id}/increase-reward` del contrato `DocumentacionActualizada` cableado en UI (`EsperaPublicacionScreen` + `PedidoFlowHost`); API ya tenía tests de ruta/cuerpo/Idempotency-Key.
+- **P7 CAPEND:** comentarios obsoletos corregidos en `src/main` (grep CAPEND = 0); DEMO en UI solo tras `esDemo`.
+- **P5/P6/P8 verificados** sin cambio de código (backoff 503, permisos contextuales, cancelación con tests).
+- **Gates:** `assembleDebug` + `testDebugUnitTest` + `lintDebug` → **408 tests / 0 failures / 53 suites · lint 0 errors**.
+- **P9:** matriz de 16 áreas **derivada** del inventario del contrato → `docs/MATRIZ_16_AREAS_PRUEBAS_DERIVADA.md` (no es la lista oficial T7.2; sin texto fuente en repo).
+- **Pendiente:** T7.2 26 preguntas; pruebas físicas; push FCM; sin commits/push/PR.
+
+## Cierre de bloque: migración Google Maps → MapLibre+OpenFreeMap, feed por cursor y deep-link push con reconsulta (2026-12-04)
+
+Hechos verificados con gates reales ejecutados el 2026-12-04. Sin commits/push/PR.
+
+### Cambios
+- **MapLibre + OpenFreeMap (reemplaza Google Maps):**
+  - `gradle/libs.versions.toml`: eliminados `mapsCompose` 6.12.2 y `playServicesMaps` 20.1.0; añadido `maplibreAndroid = "13.7.1"` → librería `org.maplibre.gl:android-sdk-opengl` (OpenGL ES, minSdk 24).
+  - `app/build.gradle.kts`: eliminados `leerMapsApiKey()`, `manifestPlaceholders["MAPS_API_KEY"]` y las dependencias maps-compose/play-services-maps; añadido `libs.maplibre.android`.
+  - `app/src/main/AndroidManifest.xml`: eliminado el meta-data `com.google.android.geo.API_KEY` (sin API key de Google).
+  - `EnverApp.kt`: `MapLibre.getInstance(this)` en `onCreate` (antes de crear cualquier MapView).
+  - `CreateOrderStep2Screen.kt`: mapa reescrito con `AndroidView` + `MapView` (SDK crudo) + estilo OpenFreeMap Liberty `https://tiles.openfreemap.org/styles/liberty`; lifecycle del MapView con `LifecycleEventObserver`; pin por `MarkerOptions().position()`; click vía `addOnMapClickListener`; contrato `selectedLat`/`selectedLng` preservado; Geocoder y permisos FusedLocation conservados. **Mismo layout de siempre:** 240dp de alto, esquinas 24dp, overlays idénticos.
+  - Nota: `maplibre-compose` 0.21.0 exigía compileSdk 37.2 (proyecto en 37.1) → se usó el SDK crudo; no se tocó `compileSdk`.
+- **Feed con paginación por cursor** (`ApiPedidoSolicitanteRepository.kt`): `MAX_PAGINAS = 10`; `listarMisPedidos`/`listarDisponibles`/`listarAsignados` recorren `cursor`/`nextCursor`, acumulan con `distinctBy { it.id }`; cualquier página con error → `null` (≠ `emptyList()`).
+- **Deep-link push → reconsulta al backend:** `AppNavHost.kt`/`MainScaffold.kt` reciben `orderIdPush`, `pushRole`, `onPushPedidoConsumido`; al recibir push con sesión se ejecuta `consultarEstado(id)` (**GET /orders/{id}**) y se abre `PedidoFlowHost` con el estado **REAL** (solicitante) o se entra a modo repartidor; sin sesión no se consulta; error/503 → mensaje honesto en la lista (`PedidosScreen.mensajeExterno`), sin inventar etapa. `RescuerFlowHost.kt`/`RescuerHomeScreen.kt` con `orderIdPush`: si el pedido aparece en el feed tras cargar, se abre su subflujo.
+- **Documentación:** `docs/INTEGRACION_BACKEND_AUDIT.md` §10 (cierre), `docs/CONTRATO_FCM.md` (deep-link reconsulta `GET /orders/{id}`; registro de token y emisor siguen **NO IMPLEMENTADOS**), `docs/ENVER_CURRENT_STATE_AUDIT.md` (fila Paso 2 → MapLibre/OpenFreeMap sin API key), `docs/ENVER_UI_BASELINE.md` (descripción del mapa actualizada, valores de layout iguales), `Memoria.md` entrada de estado.
+
+### Verificación (evidencia real, 2026-12-04)
+- `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest` → **BUILD SUCCESSFUL — 389 tests, 0 failures, 52 suites**.
+- `.\gradlew.bat :app:lintDebug` → BUILD SUCCESSFUL (solo warnings de deprecación preexistentes `Icons.AutoMirrored`/`Divider`).
+- `compileDebugKotlin` → OK tras la migración de mapa.
+
+### Bloqueos (no verificado — NO aprobado)
+- Backend en **503** (`temporarily_unavailable`) en todas las rutas de negocio → E2E físico (Oppo/Samsung), aceptación real, push entrante y multidispositivo en vivo: **BLOQUEADO**.
+- Sin `app/google-services.json` ni emisor FCM en backend → push real no verificable (sin el JSON el plugin google-services no se aplica; build verde intencional).
+- Sin endpoint de refresh token → sesión limitada a `expiresIn` (900 s).
+
+---
+
 ## Auditoría funcional de Inicio/Perfil/Pedidos y cierre del punto 1 (2026-11-25)
 
 Rama `feat/auth-api-integration` (sin commit/push — requieren autorización humana). Objetivo: auditar el funcionamiento real de Inicio y Perfil, retirar opciones que aparentaban funciones no implementadas y alinear textos con el contrato real, sin inventar datos ni funciones.

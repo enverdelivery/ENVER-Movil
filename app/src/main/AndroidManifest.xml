@@ -12,26 +12,47 @@
         android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- FT-11 R9: avisos locales de nuevas solicitudes (solo API 33+;
+         se pide en runtime al activar la disponibilidad; sin él la app
+         funciona igual, sin avisos). No es push real. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
+        android:name=".EnverApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Enver">
 
-        <!-- CLAVE DE GOOGLE MAPS: se tomará de gradle.properties (propiedad MAPS_API_KEY).
-             Añadir: MAPS_API_KEY=<clave> en el gradle.properties raíz -->
+        <!-- MAPS: sin meta-data Google Maps. Mapa MapLibre + OpenFreeMap (sin clave). -->
+
+        <!-- FCM: canal por defecto para push reales (solo si google-services.json
+             está presente; si no, el servicio no se invoca). -->
         <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="${MAPS_API_KEY}" />
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="solicitudes_fcm" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@mipmap/ic_launcher" />
+
+        <service
+            android:name=".data.push.EnverFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.Enver"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

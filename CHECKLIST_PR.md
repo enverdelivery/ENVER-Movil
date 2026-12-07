@@ -120,6 +120,25 @@ Notas de aplicación:
 | A — Especificación | 0 (1.1 ✅ · 4.3-A ✅ · 5.2-A ✅) | ✅ Aprobada / ➖ Rechazada con motivo | Decisión autorizada por el usuario de esta conversación | 2026-11-25 | `specs/FT-07-integracion-api-v1/spec.md` v1 |
 | B — Planificación (plan y, re-verificado, tasks) | 0 (1.2 ✅ · 2.1 ✅ · 3.2 ✅ · 10.1 ➖ · 10.2 ✅) | ✅ Aprobados / ➖ Rechazados con motivo | Decisión autorizada por el usuario de esta conversación | 2026-11-25 | `plan.md` + `tasks.md` (tasks re-verificadas) |
 | C — Implementación y revisión | | ✅ Cerrado con evidencia / ➖ Devuelto con motivo | | | |
+| **FT-08 A — Especificación** | 0 (1.1 ✅ · 4.3-A ✅ · 5.2-A ✅) | ✅ Aprobada (Fase A) | Autorización de producto del usuario (encargo 2026-11-28; **no** es revisión externa de seguridad) | 2026-11-28 | `specs/FT-08-flujo-repartidor/spec.md` v1 |
+| **FT-08 B — Planificación** | 0 (1.2 ✅ · 2.1 ✅ · 3.2 ✅ · 10.1 ➖ · 10.2 ✅) | ✅ Aprobados (Fase B) | Autorización de producto del usuario (encargo 2026-11-28) | 2026-11-28 | `plan.md` + `tasks.md` FT-08 |
+| **FT-08 C — Implementación** | ◻ Reservado (todavía sin evidencia de cierre) | ✅/➖ solo con evidencia de build/tests/diff | — | — | — |
+| **FT-09 A — Especificación** | 0 (1.1 ✅ · 4.3-A ✅ · 5.2-A ✅) | ✅ Aprobada (Fase A) | Autorización de producto del usuario (encargo 2026-11-29; **no** es revisión externa de seguridad) | 2026-11-29 | `specs/FT-09-seguridad-devsecops/spec.md` v1 |
+| **FT-09 B — Planificación** | 0 (1.2 ✅ · 2.1 ✅ · 3.2 ✅ · 10.1 ➖ · 10.2 ✅) | ✅ Aprobados (Fase B) | Autorización de producto del usuario (encargo 2026-11-29) | 2026-11-29 | `plan.md` + `tasks.md` FT-09 |
+| **FT-09 C — Implementación** | ◻ Reservado (gates locales 190/0 + lint 0 err ejecutados, pero sin revisión humana de diff ni firma) | ✅/➖ solo con evidencia de build/tests/diff + revisión | — | — | — |
+| **FT-10 A — Especificación** | 0 (1.1 ✅ · 4.3-A ✅ · 5.2-A ✅) | ✅ Aprobada (Fase A) | Autorización de producto del usuario (encargo 2026-11-30) | 2026-11-30 | `specs/FT-10-flujo-pedido-solicitante/spec.md` v1 |
+| **FT-10 B — Planificación** | 0 (1.2 ✅ · 2.1 ✅ · 3.2 ✅ · 10.1 ➖ · 10.2 ✅) | ✅ Aprobados (Fase B) | Autorización de producto del usuario (encargo 2026-11-30) | 2026-11-30 | `plan.md` + `tasks.md` FT-10 |
+| **FT-10 C — Implementación** | ◻ Reservado (Bloques B1–B11 implementados; gates 2026-12-01: 238/0 + lint 0 err/38 warn; pantallas fidedignas a frames 80/58/57/84/85/55/56; Fase C pendiente revisión humana) | ✅/➖ solo con evidencia de build/tests/diff + revisión | — | — | — |
+| **FT-11 A — Especificación** | 0 (1.1 ✅ · 4.3-A ✅ · 5.2-A ✅) | ✅ Aprobada (Fase A) | Autorización de producto del usuario (encargo FT-11) | 2026-12-02 | `specs/FT-11-flujo-repartidor-sync-devsecops/spec.md` v1 |
+| **FT-11 B — Planificación** | 0 (1.2 ✅ · 2.1 ✅ · 3.2 ✅ · 10.1 ➖ · 10.2 ✅) | ✅ Aprobados (Fase B) | Autorización de producto del usuario (encargo FT-11) | 2026-12-02 | `plan.md` + `tasks.md` FT-11 |
+| **FT-11 C — Implementación** | ◻ Reservado (Bloques B–G implementados; gates 2026-12-03: 284/0 + lint 0 err/38 warn + instrumentadas 1/0 en SM-S926B; matriz 26 preguntas pendiente de texto; Fase C pendiente revisión humana) | ✅/➖ solo con evidencia de build/tests/diff + revisión | — | — | — |
+| **FT-12 A — Especificación** | 0 (autorización de misión = encargo del propietario 2026-12-03) | ✅ Aprobada (Fase A) | Autorización de producto del usuario (misión FT-12) | 2026-12-03 | `specs/FT-12-integracion-backend/spec.md` v1 |
+| **FT-12 B — Planificación** | 0 (plan + tasks aprobados por misión) | ✅ Aprobados (Fase B) | Autorización de producto del usuario (misión FT-12) | 2026-12-03 | `plan.md` + `tasks.md` FT-12 |
+| **FT-12 C — Implementación** | ◻ Reservado (Fases 0–7 + T7.4 implementadas; gates 2026-12-03: **382/0** + assemble OK + lint BUILD SUCCESSFUL; T7.2 matriz 26 preguntas sin texto; E2E multi-dispositivo bloqueado por 503 backend; Fase C pendiente revisión humana) | ✅/➖ solo con evidencia de build/tests/diff + revisión | — | — | — |
+| **FT-13 A — Especificación** | 0 (1.1 ✅ §§1–6 y 10 · 4.3-A ✅ §§4, 7 y 8 · 5.2-A ✅ §9) | ✅ Aprobada (Fase A) | Propietario: «Apruebo la Fase A de FT-13 v1» | 2026-12-04 | [`specs/FT-13-backend-20/spec.md` v1](specs/FT-13-backend-20/spec.md) |
+| **FT-13 B — Planificación** | 0 (1.2 ✅ · 2.1 ✅ · 3.2 ✅ · 10.1 ➖ sin dependencia autorizada · 10.2 ✅; plan §§3–6 y tareas §9) | ✅ Plan y tareas/límites firmados por separado | Propietario: «Apruebo el plan v1» y «Apruebo tareas y límites» | 2026-12-04 | FT-13 `plan.md` y `tasks.md` v1; secuencia parcial y D3 aprobadas |
+| **FT-13 C — Implementación** | ◻ Reservada | Pendiente | — | — | — |
+| FT-07 C — Implementación (cierre completo) | sigue ◻/pendiente parcial según evidencia previa | no se firma al iniciar FT-08 | — | — | — |
 
 Reglas del registro:
 - Cada fase se firma por separado; una firma NO aprueba de paso las fases siguientes.

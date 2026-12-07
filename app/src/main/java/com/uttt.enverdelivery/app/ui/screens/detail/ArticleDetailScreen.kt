@@ -60,7 +60,10 @@ fun ArticleDetailScreen(
     onPedirClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    // SampleArticles (DEMO) + FeedParaDetalle (último feed REAL cargado).
+    // Nunca se inventa un artículo para un id desconocido.
     val order = SampleArticles.byId(articleId)
+        ?: com.uttt.enverdelivery.app.ui.screens.home.FeedParaDetalle.byId(articleId)
     val scrollState = rememberScrollState()
 
     Scaffold(
@@ -142,9 +145,14 @@ fun ArticleDetailScreen(
                         .height(220.dp)
                         .background(Color(0xFFCBD5E1), RoundedCornerShape(24.dp))
                 ) {
-                    order.imageResId?.let { resId ->
-                        EnverImage(
-                            source = ImageSource.Local(resId),
+                    when {
+                        order.imageResId != null -> EnverImage(
+                            source = ImageSource.Local(order.imageResId),
+                            contentDescription = order.title,
+                            modifier = Modifier.matchParentSize()
+                        )
+                        !order.imageUrl.isNullOrBlank() -> EnverImage(
+                            source = ImageSource.Remote(order.imageUrl),
                             contentDescription = order.title,
                             modifier = Modifier.matchParentSize()
                         )

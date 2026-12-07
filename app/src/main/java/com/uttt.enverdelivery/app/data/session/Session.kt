@@ -10,11 +10,16 @@ data class Session(
     fun isExpired(nowMillis: Long): Boolean = nowMillis >= expiresAtMillis
 }
 
-// Identidad real devuelta por el registro (fullName + email). Se conserva como
-// metadato cifrado para poder mostrar saludo/perfil después del login (el
+// Identidad real devuelta por el registro (id UUID + fullName + email). Se
+// conserva como metadato cifrado para saludo/perfil después del login (el
 // contrato de login NO devuelve identidad y el JWT sólo trae sub/jti/iss/aud).
+// id queda vacío cuando el backend no lo confirma o en login sin registro previo.
 // Se descarta al cerrar sesión o al iniciar sesión con otro correo.
-data class Identidad(val fullName: String, val email: String)
+data class Identidad(
+    val fullName: String,
+    val email: String,
+    val id: String = ""
+)
 
 // Almacenamiento seguro del token. La implementación de producción cifra con
 // Android Keystore (KeystoreTokenStorage); las pruebas usan un doble en memoria.
@@ -28,7 +33,7 @@ interface TokenStorage {
     fun load(): Session?
     fun clearSession()
     fun clear()
-    fun saveIdentity(fullName: String, email: String)
+    fun saveIdentity(fullName: String, email: String, id: String = "")
     fun loadIdentity(): Identidad?
     fun clearIdentity()
 }

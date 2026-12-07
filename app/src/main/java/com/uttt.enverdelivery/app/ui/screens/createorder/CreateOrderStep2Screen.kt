@@ -45,6 +45,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,41 +58,44 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.uttt.enverdelivery.app.ui.theme.EnverBadgeBg
 import com.uttt.enverdelivery.app.ui.theme.EnverCardBg
 import com.uttt.enverdelivery.app.ui.theme.EnverDarkGreen
 import com.uttt.enverdelivery.app.ui.theme.EnverGreen
 import com.uttt.enverdelivery.app.ui.theme.EnverTextMuted
 import com.google.android.gms.location.LocationServices
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapProperties
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.rememberCameraPositionState
-import com.google.maps.android.compose.rememberMarkerState
+import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-// CENTRO POR DEFECTO DEL MAPA (ajustable al campus correspondiente).
-// La cámara salta aquí si aún no hay ubicación del usuario ni punto seleccionado.
-private val DefaultCampusCenter = LatLng(25.6517, -100.4062)
+// Estilo OpenFreeMap Liberty (HTTPS, sin API key — MapLibre, no Google Maps).
+// Sin centro por defecto inventado: la cámara solo usa punto seleccionado o
+// ubicación real del dispositivo (nunca 0,0 ni una ciudad hardcodeada).
+private const val OPENFREEMAP_LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty"
 
 private fun formatLatLng(lat: Double, lng: Double): String =
     "Lat %.4f · Lng %.4f".format(Locale.US, lat, lng)
 
-// PASO 2 DE 4: Ubicación. Mapa REAL (Google Maps Compose): mover/zoom/desplazarse,
-// tocar para fijar/mover el pin, ubicación actual con permiso y buscador funcional
-// (Geocoder del sistema). Sin Scaffold ni barra propia: los aporta MainScaffold.
+// PASO 2 DE 4: Ubicación. Mapa REAL (MapLibre + OpenFreeMap, sin Google Maps
+// ni MAPS_API_KEY): mover/zoom/desplazarse, tocar para fijar/mover el pin,
+// ubicación actual con permiso y buscador funcional (Geocoder del sistema).
+// Contrato selectedLat/selectedLng preservado (§18–§19).
 @Composable
 fun CreateOrderStep2Content(
     uiState: CreateOrderUiState,
@@ -101,7 +105,9 @@ fun CreateOrderStep2Content(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val moderacionLugar = com.uttt.enverdelivery.app.data.moderacion.ModeracionTexto.error(uiState.locationDetail)
     val scrollState = rememberScrollState()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     var hasLocationPermission by remember {
         mutableStateOf(
@@ -113,6 +119,9 @@ fun CreateOrderStep2Content(
     }
     var isSearching by remember { mutableStateOf(false) }
     val geocoderResults = remember { mutableStateListOf<Address>() }
+    // Ubicación del dispositivo: null = aún no disponible (no se inventa centro).
+    var deviceLocation by remember { mutableStateOf<LatLng?>(null) }
+    var locationLoading by remember { mutableStateOf(false) }
 
     val selected = remember(uiState.selectedLat, uiState.selectedLng) {
         if (uiState.selectedLat != null && uiState.selectedLng != null) {
@@ -122,23 +131,45 @@ fun CreateOrderStep2Content(
 
     val fusedClient = remember { LocationServices.getFusedLocationProviderClient(context) }
 
-    val cameraPositionState = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(
-            selected ?: DefaultCampusCenter,
-            if (selected != null) 17f else 16f
-        )
+    // Referencia al MapView de MapLibre (AndroidView) para lifecycle y cámara.
+    var mapViewRef = remember { mutableStateOf<MapView?>(null) }
+    var mapReady = remember { mutableStateOf(false) }
+    var pendingCameraTarget = remember { mutableStateOf<LatLng?>(null) }
+    // Evita clear()/addMarker en cada recomposición: solo si cambia la selección.
+    var lastSyncedMarker = remember { mutableStateOf<Pair<Double, Double>?>(null) }
+
+    fun syncMarker(map: MapLibreMap, latLng: LatLng?) {
+        val key = latLng?.let { it.latitude to it.longitude }
+        if (key == lastSyncedMarker.value) return
+        lastSyncedMarker.value = key
+        map.clear()
+        latLng?.let { pos -> map.addMarker(MarkerOptions().position(pos)) }
     }
 
     fun moveToCurrentLocation() {
         try {
+            locationLoading = true
             fusedClient.lastLocation.addOnSuccessListener { loc ->
-                if (loc != null && uiState.selectedLat == null && uiState.selectedLng == null) {
-                    cameraPositionState.position = CameraPosition.fromLatLngZoom(
-                        LatLng(loc.latitude, loc.longitude), 16f
-                    )
+                locationLoading = false
+                if (loc != null) {
+                    val latLng = LatLng(loc.latitude, loc.longitude)
+                    deviceLocation = latLng
+                    if (uiState.selectedLat == null && uiState.selectedLng == null) {
+                        pendingCameraTarget.value = latLng
+                        mapViewRef.value?.getMapAsync { map ->
+                            if (mapReady.value) {
+                                map.animateCamera(
+                                    CameraUpdateFactory.newLatLngZoom(latLng, 16.0)
+                                )
+                            }
+                        }
+                    }
                 }
+            }.addOnFailureListener {
+                locationLoading = false
             }
         } catch (_: SecurityException) {
+            locationLoading = false
         }
     }
 
@@ -172,14 +203,23 @@ fun CreateOrderStep2Content(
             return
         }
         isSearching = true
-        val center = cameraPositionState.position.target
+        // Sesgo solo si hay punto real (selección o dispositivo); sin centro
+        // inventado se busca sin bounds para no anclar a una ciudad falsa.
+        val center = pendingCameraTarget.value ?: selected ?: deviceLocation
         scope.launch {
             val results = withContext(Dispatchers.IO) {
                 try {
                     val geocoder = Geocoder(context, Locale.getDefault())
                     @Suppress("DEPRECATION")
-                    geocoder.getFromLocationName(trimmed, 5, center.latitude - 0.02, center.longitude - 0.02, center.latitude + 0.02, center.longitude + 0.02)
-                        ?: geocoder.getFromLocationName(trimmed, 5)
+                    if (center != null) {
+                        geocoder.getFromLocationName(
+                            trimmed, 5,
+                            center.latitude - 0.02, center.longitude - 0.02,
+                            center.latitude + 0.02, center.longitude + 0.02
+                        ) ?: geocoder.getFromLocationName(trimmed, 5)
+                    } else {
+                        geocoder.getFromLocationName(trimmed, 5)
+                    }
                 } catch (_: Exception) {
                     null
                 }
@@ -192,6 +232,18 @@ fun CreateOrderStep2Content(
         }
     }
 
+    // Sustituye la etiqueta de coordenadas por el nombre del lugar sin bloquear la UI.
+    // Solo se aplica si la selección sigue siendo la misma y la etiqueta sigue siendo la de coordenadas.
+    fun resolverNombreDelPunto(lat: Double, lng: Double) {
+        scope.launch {
+            val nombre = com.uttt.enverdelivery.app.data.ubicacion.GeocodificadorInverso.resolver(context, lat, lng)
+                ?: return@launch
+            if (uiState.selectedLat == lat && uiState.selectedLng == lng &&
+                com.uttt.enverdelivery.app.data.ubicacion.EtiquetaUbicacion.esSoloCoordenadas(uiState.selectedAddressLabel)
+            ) uiState.selectedAddressLabel = nombre
+        }
+    }
+
     fun selectGeocoderResult(address: Address) {
         val latLng = LatLng(address.latitude, address.longitude)
         uiState.selectedLat = latLng.latitude
@@ -199,10 +251,11 @@ fun CreateOrderStep2Content(
         uiState.selectedAddressLabel = address.getAddressLine(0)
             ?: formatLatLng(latLng.latitude, latLng.longitude)
         geocoderResults.clear()
-        scope.launch {
-            cameraPositionState.animate(
-                CameraUpdateFactory.newLatLngZoom(latLng, 17f)
-            )
+        pendingCameraTarget.value = latLng
+        mapViewRef.value?.getMapAsync { map ->
+            if (mapReady.value) {
+                map.animateCamera(CameraUpdateFactory.newLatLngZoom(latLng, 17.0))
+            }
         }
     }
 
@@ -335,7 +388,11 @@ fun CreateOrderStep2Content(
                             )
                             if (!address.thoroughfare.isNullOrBlank() || !address.subThoroughfare.isNullOrBlank() || !address.locality.isNullOrBlank()) {
                                 Text(
-                                    text = listOfNotNull(address.subThoroughfare, address.thoroughfare, address.locality).joinToString(" · "),
+                                    text = listOfNotNull(
+                                        address.subThoroughfare,
+                                        address.thoroughfare,
+                                        address.locality
+                                    ).joinToString(" · "),
                                     fontSize = 10.sp,
                                     color = EnverTextMuted
                                 )
@@ -394,9 +451,10 @@ fun CreateOrderStep2Content(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // --- MAPA REAL E INTERACTIVO (GOOGLE MAPS COMPOSE) ---
+        // --- MAPA REAL: MapLibre + OpenFreeMap (sin Google Maps / sin clave) ---
         // Permiso de ubicación solicitado al entrar; la cámara salta a la ubicación
-        // actual. Toca cualquier punto para colocar/mover el pin (estilo Uber).
+        // actual. Toca cualquier punto para colocar/mover el pin.
+        // Contrato selectedLat/selectedLng preservado para publicar (§18–§19).
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -404,28 +462,74 @@ fun CreateOrderStep2Content(
                 .clip(RoundedCornerShape(24.dp))
                 .clickable(enabled = !hasLocationPermission) { requestLocationPermission() }
         ) {
-            GoogleMap(
+            AndroidView(
                 modifier = Modifier.fillMaxSize(),
-                cameraPositionState = cameraPositionState,
-                properties = MapProperties(
-                    isMyLocationEnabled = hasLocationPermission
-                ),
-                uiSettings = MapUiSettings(
-                    zoomControlsEnabled = false,
-                    myLocationButtonEnabled = hasLocationPermission,
-                    compassEnabled = false
-                ),
-                onMapClick = { latLng ->
-                    uiState.selectedLat = latLng.latitude
-                    uiState.selectedLng = latLng.longitude
-                    uiState.selectedAddressLabel = formatLatLng(latLng.latitude, latLng.longitude)
-                    geocoderResults.clear()
+                factory = { ctx ->
+                    MapView(ctx).also { mv ->
+                        mapViewRef.value = mv
+                        mv.onCreate(null)
+                        mv.getMapAsync { map ->
+                            map.addOnMapClickListener { latLng: LatLng ->
+                                uiState.selectedLat = latLng.latitude
+                                uiState.selectedLng = latLng.longitude
+                                uiState.selectedAddressLabel =
+                                    formatLatLng(latLng.latitude, latLng.longitude)
+                                resolverNombreDelPunto(latLng.latitude, latLng.longitude)
+                                geocoderResults.clear()
+                                // El pin se sincroniza en update (sin doble marcador).
+                                true
+                            }
+                            // Cámara y pin iniciales solo cuando el estilo termina de cargar.
+                            // Prioridad: selección explícita → ubicación real del dispositivo.
+                            // Sin ninguna de las dos NO se salta a una ciudad inventada:
+                            // el mapa queda navegable (manual) y la ubicación, si llega,
+                            // centra la cámara después.
+                            map.setStyle(OPENFREEMAP_LIBERTY_STYLE) {
+                                mapReady.value = true
+                                val initial = selected ?: pendingCameraTarget.value ?: deviceLocation
+                                if (initial != null) {
+                                    val zoom = if (selected != null) 17.0 else 16.0
+                                    map.cameraPosition = CameraPosition.Builder()
+                                        .target(initial)
+                                        .zoom(zoom)
+                                        .build()
+                                }
+                                syncMarker(map, selected)
+                            }
+                        }
+                    }
+                },
+                update = { mv ->
+                    val sel = selected
+                    mv.getMapAsync { map ->
+                        if (mapReady.value) {
+                            syncMarker(map, sel)
+                        }
+                    }
+                },
+                onRelease = { mv ->
+                    mapViewRef.value = null
+                    mapReady.value = false
+                    lastSyncedMarker.value = null
+                    mv.onDestroy()
                 }
-            ) {
-                selected?.let { position ->
-                    Marker(
-                        state = rememberMarkerState(position = position)
-                    )
+            )
+
+            // Lifecycle del MapView (onStart/onResume/onPause/onStop).
+            DisposableEffect(lifecycleOwner, mapViewRef.value) {
+                val mv = mapViewRef.value
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_START -> mv?.onStart()
+                        Lifecycle.Event.ON_RESUME -> mv?.onResume()
+                        Lifecycle.Event.ON_PAUSE -> mv?.onPause()
+                        Lifecycle.Event.ON_STOP -> mv?.onStop()
+                        else -> Unit
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
                 }
             }
 
@@ -437,7 +541,7 @@ fun CreateOrderStep2Content(
                     .padding(12.dp)
             ) {
                 Text(
-                    text = "📌 14 rescatistas activos cerca",
+                    text = "📍 Toca el mapa para fijar el punto de entrega",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = EnverDarkGreen,
@@ -482,6 +586,20 @@ fun CreateOrderStep2Content(
                 fontSize = 11.sp,
                 color = EnverTextMuted
             )
+        } else if (locationLoading && deviceLocation == null && selected == null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Obteniendo tu ubicación… puedes explorar el mapa o buscar mientras tanto.",
+                fontSize = 11.sp,
+                color = EnverTextMuted
+            )
+        } else if (deviceLocation == null && selected == null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Sin ubicación del dispositivo: explora el mapa o busca un lugar para fijar el punto.",
+                fontSize = 11.sp,
+                color = EnverTextMuted
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -506,6 +624,8 @@ fun CreateOrderStep2Content(
         OutlinedTextField(
             value = uiState.locationDetail,
             onValueChange = { uiState.locationDetail = it },
+            isError = moderacionLugar != null,
+            supportingText = { moderacionLugar?.let { Text(it, color = Color(0xFFDC2626), fontSize = 10.sp) } },
             placeholder = {
                 Text(
                     text = "Salón 302 - Fila del fondo junto a la ventana",
@@ -577,7 +697,9 @@ fun CreateOrderStep2Content(
                         shape = CircleShape,
                         modifier = Modifier.size(36.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) { Text(text = place.icon, fontSize = 16.sp) }
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(text = place.icon, fontSize = 16.sp)
+                        }
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -608,6 +730,7 @@ fun CreateOrderStep2Content(
         // --- BOTÓN CONTINUAR A TIEMPO DE ENTREGA ---
         Button(
             onClick = onContinueClick,
+            enabled = moderacionLugar == null,
             shape = RoundedCornerShape(25.dp),
             colors = ButtonDefaults.buttonColors(containerColor = EnverGreen),
             modifier = Modifier

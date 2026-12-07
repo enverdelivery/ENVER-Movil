@@ -26,6 +26,9 @@ gradle.properties.user
 keys.properties
 keystore.properties
 secrets.properties
+# Firebase: credenciales del proyecto (solo local; el propietario la coloca)
+google-services.json
+app/google-services.json
 .env
 .env.*
 *.keystore

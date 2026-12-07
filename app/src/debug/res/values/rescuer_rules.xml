@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SOLO COMPILACIONES DE DEPURACIÓN (sobrescribe src/main). `release` sigue con la versión vacía.
+  Versión comunicada por Backend para Enrollment en DEV y transmitida por el propietario del
+  proyecto el 2026-12-06. NO está verificada contra el servidor: si DEV responde 409
+  rescuer_rules_version_conflict, la app la bloquea y no se prueba otro valor.
+  PENDIENTE: aprobación de Producto de que el texto de RescuerReglas corresponde a esta versión.
+  No distribuir este APK a usuarios finales.
+-->
+<resources>
+    <string name="enver_rescuer_rules_version" translatable="false">academic-v1</string>
+</resources>

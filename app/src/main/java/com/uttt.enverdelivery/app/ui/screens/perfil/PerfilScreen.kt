@@ -2,6 +2,7 @@ package com.uttt.enverdelivery.app.ui.screens.perfil
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,11 +23,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.FlashOn
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TwoWheeler
@@ -42,7 +45,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,6 +63,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uttt.enverdelivery.app.data.AuthGraph
 import com.uttt.enverdelivery.app.data.ResultadoAutenticacion
+import com.uttt.enverdelivery.app.data.remote.UsersApi
+import com.uttt.enverdelivery.app.data.rescuer.LecturaPerfil
+import com.uttt.enverdelivery.app.data.rescuer.TelefonoPerfil
+import com.uttt.enverdelivery.app.data.rescuer.leerPerfilServidor
+import com.uttt.enverdelivery.app.ui.components.AlReanudar
+import com.uttt.enverdelivery.app.ui.screens.rescuer.DialogoTelefono
+import com.uttt.enverdelivery.app.data.rescuer.EstadoPerfilRepartidor
+import com.uttt.enverdelivery.app.data.rescuer.RescuerAccountKey
+import com.uttt.enverdelivery.app.data.rescuer.RescuerReglas
 import com.uttt.enverdelivery.app.ui.screens.pedidos.PedidosLocalState
 import com.uttt.enverdelivery.app.ui.screens.usuario.UsuarioUi
 import com.uttt.enverdelivery.app.ui.screens.usuario.ValoresPerfil
@@ -73,71 +87,79 @@ import kotlinx.coroutines.launch
 private val EnverPurpleProf = Color(0xFF6366F1)
 
 // Fila de opción de cuenta (datos provisionales de la maqueta).
+// [onClick] opcional: si es null la fila es decorativa (sin apariencia de
+// acción real). Si tiene acción, se comporta como botón.
 @Composable
 private fun AccountOptionItem(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    badge: String? = null
+    badge: String? = null,
+    onClick: (() -> Unit)? = null
 ) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = EnverCardBg),
-        border = BorderStroke(1.dp, Color(0xFFF1F5F9)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+    val contenido: @Composable () -> Unit = {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = EnverCardBg),
+            border = BorderStroke(1.dp, Color(0xFFF1F5F9)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
         ) {
-            Surface(
-                color = EnverInputBg,
-                shape = CircleShape,
-                modifier = Modifier.size(36.dp)
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = Color(0xFF334155),
-                        modifier = Modifier.size(18.dp)
-                    )
+                Surface(
+                    color = EnverInputBg,
+                    shape = CircleShape,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = Color(0xFF334155),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = EnverTextMuted
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 11.sp,
-                    color = EnverTextMuted
-                )
-            }
-            if (badge != null) {
-                Surface(color = EnverInputBg, shape = RoundedCornerShape(10.dp)) {
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = badge,
-                        fontSize = 10.sp,
+                        text = title,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = EnverDarkGreen,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        color = EnverTextMuted
+                    )
+                    Text(
+                        text = subtitle,
+                        fontSize = 11.sp,
+                        color = EnverTextMuted
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                if (badge != null) {
+                    Surface(color = EnverInputBg, shape = RoundedCornerShape(10.dp)) {
+                        Text(
+                            text = badge,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EnverDarkGreen,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = EnverTextMuted,
+                    modifier = Modifier.size(18.dp)
+                )
             }
-            Icon(
-                imageVector = Icons.Outlined.ChevronRight,
-                contentDescription = null,
-                tint = EnverTextMuted,
-                modifier = Modifier.size(18.dp)
-            )
         }
     }
+    contenido()
 }
 
 // Sección "Perfil" del MainScaffold (FT-05): se integra dentro de la
@@ -149,7 +171,12 @@ private fun AccountOptionItem(
 @Composable
 fun PerfilScreen(
     modifier: Modifier = Modifier,
-    onCerrarSesion: () -> Unit = {}
+    onCerrarSesion: () -> Unit = {},
+    onSesionExpirada: () -> Unit = {},
+    telefonoPerfil: TelefonoPerfil? = null,
+    rolConsultado: com.uttt.enverdelivery.app.data.estadisticas.RolEstadistica =
+        com.uttt.enverdelivery.app.data.estadisticas.RolEstadistica.SOLICITANTE,
+    onAbrirReputacion: (Double?) -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
 
@@ -165,10 +192,103 @@ fun PerfilScreen(
     var cierreEnCurso by remember { mutableStateOf(false) }
     var mensajeCierre by remember { mutableStateOf("") }
 
+    // Fuente de verdad del perfil (§10): GET /api/v1/users/me con Bearer.
+    // Sin sesión o en error se conserva la identidad local (registro/login);
+    // nunca se inventan campos. null = aún sin respuesta del servidor.
+    val usersApi = remember { AuthGraph.usersApi(contexto) }
+    val sesiones = remember { AuthGraph.sesion(contexto) }
+    val contextoPerfil = remember { sesiones.capturarOperacion() }
+    var perfilServidor by remember { mutableStateOf<UsersApi.PerfilDto?>(null) }
+    var errorPerfil by remember { mutableStateOf<String?>(null) }
+    // Elegibilidad confirmada por servidor; null = desconocida.
+    var elegibilidadServidor by remember { mutableStateOf<Boolean?>(null) }
+    var recarga by remember { mutableIntStateOf(0) }
+    var editandoTelefono by remember { mutableStateOf(false) }
+
+    LaunchedEffect(contextoPerfil, recarga) {
+        val actual = contextoPerfil
+        if (actual == null) {
+            if (!sesiones.haySesion()) onSesionExpirada()
+            return@LaunchedEffect
+        }
+        when (val lectura = leerPerfilServidor(usersApi, sesiones, actual)) {
+            is LecturaPerfil.Leida -> sesiones.aplicarSiVigente(actual) {
+                elegibilidadServidor = lectura.elegibilidad
+                when (val r = lectura.perfil) {
+                    is UsersApi.ResultadoPerfil.Ok -> {
+                        perfilServidor = r.perfil
+                        errorPerfil = null
+                    }
+                    is UsersApi.ResultadoPerfil.Error ->
+                        errorPerfil = "No se pudo actualizar el perfil del servidor."
+                    is UsersApi.ResultadoPerfil.Red ->
+                        errorPerfil = "Revisa tu conexión para actualizar el perfil."
+                }
+            }
+            LecturaPerfil.SesionRechazada -> onSesionExpirada()
+            LecturaPerfil.SesionNoVigente -> {
+                elegibilidadServidor = null
+                if (!sesiones.haySesion()) onSesionExpirada()
+            }
+        }
+    }
+    AlReanudar { recarga++ }
+
+    // Nombre/correo: servidor (§10) si responde; si no, identidad local.
+    val nombreMostrar = perfilServidor?.fullName
+        ?.trim()?.takeIf { it.isNotEmpty() }
+        ?: UsuarioUi.nombre(identidad)
+    val correoMostrar = perfilServidor?.email
+        ?.trim()?.takeIf { it.isNotEmpty() }
+        ?: UsuarioUi.correo(identidad)
+    val telefonoMostrar = perfilServidor?.phone
+        ?.trim()?.takeIf { it.isNotEmpty() }
+        ?: ValoresPerfil.TELEFONO_NO_DISPONIBLE
+    val reputacionServidor = perfilServidor?.rating?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+    val reputacionNumero = reputacionServidor?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it in 1.0..5.0 }
+    val reputacionMostrar = reputacionNumero?.let { String.format(java.util.Locale.US, "%.1f de 5", it) }
+        ?: reputacionServidor ?: "Sin valoraciones"
+    val resumen = com.uttt.enverdelivery.app.ui.screens.usuario.rememberResumenPerfil(recarga, elegibilidadServidor).value
+    val esRepartidorVista = rolConsultado == com.uttt.enverdelivery.app.data.estadisticas.RolEstadistica.REPARTIDOR
+    val nivelMostrar = resumen?.let { if (esRepartidorVista) it.nivelRepartidor else it.nivelSolicitante } ?: 1
+
+    // Estado de repartidor por cuenta (FT-08): NO se limpia en logout.
+    val rescuerStore = remember { AuthGraph.rescuerStore(contexto) }
+    val rescuerToken = remember { AuthGraph.tokenActual(contexto) }
+    val rescuerAccountKey = remember(rescuerToken, identidad) {
+        RescuerAccountKey.from(rescuerToken, identidad)
+    }
+    var rescuerEstado by remember(rescuerAccountKey) {
+        mutableStateOf(
+            rescuerAccountKey?.let { rescuerStore.load(it) } ?: EstadoPerfilRepartidor()
+        )
+    }
+    // La marca local nunca basta para mostrar el perfil como activo.
+    val rescuerActivo = elegibilidadServidor == true
+    var mostrarReglas by remember { mutableStateOf(false) }
+    var mostrarBancos by remember { mutableStateOf(false) }
+    var mostrarDesactivar by remember { mutableStateOf(false) }
+
+    // «Eliminar cuenta»: contrato aprobado DELETE /users/me (§ACCOUNT DELETION).
+    // La máquina NO simula éxito: el repositorio real ejecuta el DELETE y
+    // registra el resultado del servidor. Tras 204 se limpia la sesión local.
+    val usersApiRecuerda = remember { AuthGraph.usersApi(contexto) }
+    val tokenEliminar = remember { AuthGraph.tokenActual(contexto) }
+    val sesionMgr = remember { AuthGraph.sesion(contexto) }
+    val eliminarCuenta = remember {
+        EliminarCuentaMaquina(
+            CuentaEliminacionApi(usersApiRecuerda) { tokenEliminar }
+        )
+    }
+    var mensajeEliminar by remember { mutableStateOf<String?>(null) }
+    var borradoEnCurso by remember { mutableStateOf(false) }
+
     // Al salir se limpia TODO lo local: sesión+identidad (en el repositorio) y
     // los pedidos en memoria de esta cuenta (nada del usuario anterior queda).
     fun salirDeLaSesion() {
         PedidosLocalState.limpiar()
+        com.uttt.enverdelivery.app.data.notificaciones.SolicitudNotifier.limpiarAlCerrarSesion(contexto)
+        com.uttt.enverdelivery.app.data.push.FcmTokenStore(contexto).limpiar()
         onCerrarSesion()
     }
 
@@ -230,25 +350,16 @@ fun PerfilScreen(
 
                         // Rango inicial del rescatista
                         Surface(
-                            color = Color.Black.copy(alpha = 0.6f),
+                            color = com.uttt.enverdelivery.app.ui.screens.usuario.ColoresNivel.fondo(nivelMostrar),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(
-                                    horizontal = 10.dp,
-                                    vertical = 4.dp
-                                ),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(text = "⚡", fontSize = 10.sp)
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = ValoresPerfil.NIVEL,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
+                            Text(
+                                text = com.uttt.enverdelivery.app.data.estadisticas.NivelesRol.texto(nivelMostrar, rolConsultado),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = com.uttt.enverdelivery.app.ui.screens.usuario.ColoresNivel.texto(nivelMostrar),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
                         }
                     }
                 }
@@ -305,11 +416,11 @@ fun PerfilScreen(
                         }
                     }
 
-                    // Datos personales reales del registro (o placeholders neutros)
+                    // Datos personales: servidor (users/me) o identidad local
                     Column(modifier = Modifier.offset(y = (-20.dp))) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = UsuarioUi.nombre(identidad),
+                                text = nombreMostrar,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color(0xFF0F172A)
@@ -324,7 +435,7 @@ fun PerfilScreen(
                         }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = UsuarioUi.correo(identidad),
+                            text = correoMostrar,
                             fontSize = 12.sp,
                             color = EnverTextMuted
                         )
@@ -334,6 +445,14 @@ fun PerfilScreen(
                                 text = ValoresPerfil.CAMPUS,
                                 fontSize = 11.sp,
                                 color = EnverTextMuted
+                            )
+                        }
+                        if (errorPerfil != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = errorPerfil!!,
+                                fontSize = 11.sp,
+                                color = Color(0xFFB45309)
                             )
                         }
                     }
@@ -356,8 +475,9 @@ fun PerfilScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Tarjeta Reputación
+            // Tarjeta Reputación (abre «Mi calidad de repartidor»)
             Card(
+                onClick = { onAbrirReputacion(reputacionNumero) },
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = EnverCardBg),
                 border = BorderStroke(1.dp, Color(0xFFF1F5F9)),
@@ -388,13 +508,13 @@ fun PerfilScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = ValoresPerfil.REPUTACION,
+                        text = reputacionMostrar,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF0F172A)
                     )
                     Text(
-                        text = ValoresPerfil.VALORACIONES,
+                        text = if (reputacionServidor != null) "Promedio de valoraciones · toca para ver tu calidad" else "Aún sin valoraciones · toca para ver tu calidad",
                         fontSize = 10.sp,
                         color = EnverTextMuted
                     )
@@ -426,7 +546,7 @@ fun PerfilScreen(
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = ValoresPerfil.ENTREGAS,
+                            text = resumen?.entregasCompletadas?.toString() ?: "…",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF0F172A)
@@ -440,7 +560,7 @@ fun PerfilScreen(
                         color = Color(0xFF0F172A)
                     )
                     Text(
-                        text = ValoresPerfil.ENTREGAS_VACIO,
+                        text = resumen?.let { if (it.entregasCompletadas == 0) "Aún sin entregas" else com.uttt.enverdelivery.app.data.estadisticas.EstadisticasPerfil.textoEntregas(it.entregasCompletadas) } ?: "Cargando…",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = EnverTextMuted
@@ -475,13 +595,13 @@ fun PerfilScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = ValoresPerfil.FAVORES,
+                        text = resumen?.let { com.uttt.enverdelivery.app.data.estadisticas.EstadisticasPerfil.textoRacha(it.racha) } ?: "…",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF0F172A)
                     )
                     Text(
-                        text = ValoresPerfil.FAVORES_SUBTITULO,
+                        text = resumen?.let { if (it.racha == 0) "Completa una entrega para iniciar tu racha" else "Días con entregas completadas" } ?: "Cargando…",
                         fontSize = 10.sp,
                         color = EnverTextMuted
                     )
@@ -500,7 +620,7 @@ fun PerfilScreen(
                         Text(text = "⚡", fontSize = 14.sp)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = ValoresPerfil.RESCATES,
+                            text = resumen?.rescatesPedidos?.toString() ?: "…",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF0F172A)
@@ -514,7 +634,7 @@ fun PerfilScreen(
                         color = Color(0xFF0F172A)
                     )
                     Text(
-                        text = ValoresPerfil.RESCATES_OBTENIDOS,
+                        text = resumen?.let { com.uttt.enverdelivery.app.data.estadisticas.EstadisticasPerfil.textoRescates(it.rescatesPedidos) } ?: "Cargando…",
                         fontSize = 10.sp,
                         color = EnverTextMuted
                     )
@@ -633,7 +753,7 @@ fun PerfilScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(color = Color.White, shape = RoundedCornerShape(8.dp)) {
                             Text(
-                                text = ValoresPerfil.PROXIMAMENTE,
+                                text = if (rescuerActivo) "Activo" else ValoresPerfil.PROXIMAMENTE,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = EnverPurpleProf,
@@ -645,12 +765,54 @@ fun PerfilScreen(
                         }
                     }
                     Text(
-                        text = "Gana dinero entre clases libres y huecos",
+                        text = if (rescuerActivo) {
+                            "UTTT · Campus Central · Rol Repartidor"
+                        } else {
+                            "Gana dinero entre clases libres y huecos"
+                        },
                         fontSize = 11.sp,
                         color = Color(0xFFE0E7FF)
                     )
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Opciones del perfil de repartidor (solo cuando está activado).
+        // Consultas locales al store cifrado por cuenta; sin endpoints nuevos.
+        if (rescuerActivo) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AccountOptionItem(
+                    icon = Icons.Outlined.MenuBook,
+                    title = "Reglas del repartidor",
+                    subtitle = "Versión aceptada: ${rescuerEstado.versionReglasAceptada ?: "—"}",
+                    badge = null,
+                    onClick = { mostrarReglas = true }
+                )
+                AccountOptionItem(
+                    icon = Icons.Outlined.CreditCard,
+                    title = "Datos bancarios del repartidor",
+                    subtitle = if (rescuerEstado.tieneDatosBancarios()) {
+                        "Cuenta guardada · cifrada en este dispositivo"
+                    } else {
+                        "Sin datos bancarios registrados"
+                    },
+                    badge = null,
+                    onClick = { mostrarBancos = true }
+                )
+                AccountOptionItem(
+                    icon = Icons.Outlined.PauseCircle,
+                    title = "Estado y desactivación",
+                    subtitle = if (rescuerEstado.enGuardia) "Activo · En guardia" else "Activo · Fuera de servicio",
+                    badge = null,
+                    onClick = { mostrarDesactivar = true }
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -663,8 +825,10 @@ fun PerfilScreen(
             AccountOptionItem(
                 icon = Icons.Outlined.Badge,
                 title = "Datos Personales y WhatsApp",
-                subtitle = ValoresPerfil.TELEFONO_NO_DISPONIBLE,
-                badge = ValoresPerfil.PROXIMAMENTE
+                subtitle = telefonoMostrar,
+                badge = if (telefonoPerfil != null || perfilServidor?.phone != null) null
+                else ValoresPerfil.PROXIMAMENTE,
+                onClick = telefonoPerfil?.let { { editandoTelefono = true } }
             )
             AccountOptionItem(
                 icon = Icons.Outlined.CreditCard,
@@ -720,7 +884,268 @@ fun PerfilScreen(
             }
         }
 
+        // Botón Eliminar cuenta (FT-09 T-D2): preparado para contrato futuro;
+        // NO borra datos ni llama logout hoy (máquina EliminarCuentaMaquina).
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = { eliminarCuenta.abrir() },
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Color(0xFFEF4444)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = Color(0xFFEF4444)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = EliminarCuentaMaquina.TEXTO_BOTON,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    if (editandoTelefono && telefonoPerfil != null) {
+        DialogoTelefono(
+            telefonoPerfil = telefonoPerfil,
+            inicial = perfilServidor?.phone.orEmpty(),
+            textoCerrar = "Cerrar",
+            onGuardado = { guardado ->
+                editandoTelefono = false
+                perfilServidor = perfilServidor?.copy(phone = guardado)
+                recarga++
+            },
+            onSesionPerdida = { if (!sesiones.haySesion()) onSesionExpirada() },
+            onCerrar = { editandoTelefono = false }
+        )
+    }
+
+    // --- DIÁLOGO DE REGLAS VERSIONADAS DEL REPARTIDOR (consulta local) ---
+    if (mostrarReglas) {
+        AlertDialog(
+            onDismissRequest = { mostrarReglas = false },
+            title = {
+                Text(text = "Reglas del repartidor", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Versión aceptada: " +
+                            (rescuerEstado.versionReglasAceptada?.toString() ?: "sin registro")
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = RescuerReglas.TEXTO_ACEPTACION,
+                        fontSize = 12.sp,
+                        color = EnverTextMuted
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "La versión aceptada es un registro de este dispositivo, " +
+                            "no una constancia del servidor.",
+                        fontSize = 11.sp,
+                        color = EnverTextMuted
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mostrarReglas = false }) {
+                    Text(text = "Cerrar")
+                }
+            }
+        )
+    }
+
+    // --- DIÁLOGO DE DATOS BANCARIOS (solo cifrados; sin CLABE en claro) ---
+    if (mostrarBancos) {
+        AlertDialog(
+            onDismissRequest = { mostrarBancos = false },
+            title = {
+                Text(text = "Datos bancarios", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column {
+                    if (rescuerEstado.tieneDatosBancarios()) {
+                        Text(text = "Titular: ${rescuerEstado.titular}")
+                        Spacer(modifier = Modifier.height(6.dp))
+                        // Enmascaramiento sin exponer la cuenta completa.
+                        val cuenta = rescuerEstado.cuenta.orEmpty()
+                        val enmascarada = when {
+                            cuenta.length <= 4 -> "••••"
+                            else -> "•••• ${cuenta.takeLast(4)}"
+                        }
+                        Text(text = "Cuenta: $enmascarada")
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Guardada cifrada en este dispositivo (Keystore). " +
+                                "No se envía a diagnósticos ni a copias de seguridad.",
+                            fontSize = 11.sp,
+                            color = EnverTextMuted
+                        )
+                    } else {
+                        Text(
+                            text = "Aún no hay datos bancarios. Puedes completarlos " +
+                                "desde el flujo de activación (Frame208).",
+                            fontSize = 12.sp,
+                            color = EnverTextMuted
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mostrarBancos = false }) {
+                    Text(text = "Cerrar")
+                }
+            }
+        )
+    }
+
+    // --- DIÁLOGO ESTADO / DESACTIVACIÓN (bloqueada: sin conteo de entregas activas en contrato) ---
+    if (mostrarDesactivar) {
+        AlertDialog(
+            onDismissRequest = { mostrarDesactivar = false },
+            title = {
+                Text(text = "Estado del perfil", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column {
+                    Text(
+                        text = if (rescuerEstado.enGuardia) {
+                            "En guardia · disponible para pedidos"
+                        } else {
+                            "Fuera de servicio"
+                        },
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "La desactivación del perfil de repartidor no está " +
+                            "disponible aún: requiere verificar entregas activas en " +
+                            "el servidor (endpoint sin contrato aprobado).",
+                        fontSize = 12.sp,
+                        color = EnverTextMuted
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Tu activación y datos se conservan cifrados en este dispositivo.",
+                        fontSize = 11.sp,
+                        color = EnverTextMuted
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mostrarDesactivar = false }) {
+                    Text(text = "Entendido")
+                }
+            }
+        )
+    }
+
+    // --- DIÁLOGO DE CONFIRMACIÓN: ELIMINAR CUENTA (contrato DELETE /users/me) ---
+    if (eliminarCuenta.estado == EstadoEliminarCuenta.CONFIRMACION) {
+        AlertDialog(
+            onDismissRequest = { if (!borradoEnCurso) eliminarCuenta.cancelar() },
+            title = {
+                Text(
+                    text = EliminarCuentaMaquina.TITULO_CONFIRMACION,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = { Text(text = EliminarCuentaMaquina.MENSAJE_CONFIRMACION) },
+            confirmButton = {
+                TextButton(
+                    enabled = !borradoEnCurso,
+                    onClick = {
+                        // Solo avanza la máquina y lanza el DELETE real.
+                        // El éxito lo decide el servidor (204).
+                        mensajeEliminar = eliminarCuenta.confirmar()
+                        borradoEnCurso = true
+                    }
+                ) {
+                    Text(text = EliminarCuentaMaquina.CONFIRMAR)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !borradoEnCurso,
+                    onClick = { eliminarCuenta.cancelar() }
+                ) {
+                    Text(text = EliminarCuentaMaquina.CANCELAR)
+                }
+            }
+        )
+    }
+
+    // Ejecución real del borrado (solo si la máquina está en fase de mensaje
+    // con servicio disponible). Tras 204: limpiar sesión local y salir.
+    LaunchedEffect(borradoEnCurso, eliminarCuenta.estado) {
+        if (!borradoEnCurso) return@LaunchedEffect
+        if (eliminarCuenta.estado != EstadoEliminarCuenta.MENSAJE_NO_DISPONIBLE) {
+            return@LaunchedEffect
+        }
+        // Si confirmar() ya dejó un mensaje de no-sesión, no invocar la API.
+        val enCurso = eliminarCuenta.mensajeResultado
+        if (enCurso != EliminarCuentaMaquina.MENSAJE_EN_CURSO) {
+            borradoEnCurso = false
+            mensajeEliminar = enCurso
+            return@LaunchedEffect
+        }
+        val repositorio = CuentaEliminacionApi(usersApiRecuerda) { tokenEliminar }
+        val r = repositorio.eliminar()
+        eliminarCuenta.resultado(r)
+        mensajeEliminar = eliminarCuenta.mensajeResultado
+        borradoEnCurso = false
+        if (r is ResultadoEliminacionCuenta.Confirmado) {
+            // Solo 204 confirma: limpiar token/sesión local y regresar a Login.
+            PedidosLocalState.limpiar()
+            rescuerAccountKey?.let { rescuerStore.save(it, EstadoPerfilRepartidor()) }
+            sesionMgr.cerrarSesionLocal()
+            salirDeLaSesion()
+        }
+    }
+
+    // --- DIÁLOGO: RESULTADO DE ELIMINACIÓN (honesto, sin éxito inventado) ---
+    if (eliminarCuenta.estado == EstadoEliminarCuenta.MENSAJE_NO_DISPONIBLE) {
+        AlertDialog(
+            onDismissRequest = {
+                eliminarCuenta.cerrarMensaje()
+                mensajeEliminar = null
+            },
+            title = {
+                Text(
+                    text = EliminarCuentaMaquina.TEXTO_BOTON,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = mensajeEliminar
+                        ?: eliminarCuenta.mensajeResultado
+                        ?: EliminarCuentaMaquina.MENSAJE_NO_DISPONIBLE_CONTRATO
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        eliminarCuenta.cerrarMensaje()
+                        mensajeEliminar = null
+                    }
+                ) {
+                    Text(text = "Entendido")
+                }
+            }
+        )
     }
 
     // --- DIÁLOGO DE CONFIRMACIÓN DE CIERRE DE SESIÓN ---

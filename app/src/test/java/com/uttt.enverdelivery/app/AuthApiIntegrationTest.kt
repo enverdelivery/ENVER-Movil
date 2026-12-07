@@ -39,8 +39,8 @@ class AuthApiIntegrationTest {
             identidad = null
             limpiezas++
         }
-        override fun saveIdentity(fullName: String, email: String) {
-            identidad = com.uttt.enverdelivery.app.data.session.Identidad(fullName, email)
+        override fun saveIdentity(fullName: String, email: String, id: String) {
+            identidad = com.uttt.enverdelivery.app.data.session.Identidad(fullName, email, id)
         }
         override fun loadIdentity(): com.uttt.enverdelivery.app.data.session.Identidad? = identidad
         override fun clearIdentity() {
@@ -122,12 +122,13 @@ class AuthApiIntegrationTest {
     // ================================================================
 
     @Test
-    fun registro_201_envia_exactamente_tres_campos_y_no_telefono() = runBlocking {
+    fun registro_201_sin_jwt_envia_los_cuatro_campos_del_contrato() = runBlocking {
         respuestaDelServidor = Respuesta(201, """{"message":"Usuario creado"}""")
         val resultado = repositorio().registrarCuenta(
             "Mateo Alarcón",
             "alumno@uttt.edu.mx",
-            "claveSegura123"
+            "claveSegura123",
+            telefono = "5512345678"
         )
 
         assertTrue(resultado is com.uttt.enverdelivery.app.data.ResultadoAutenticacion.Exito)
@@ -135,12 +136,11 @@ class AuthApiIntegrationTest {
         val p = peticiones.first()
         assertEquals("POST", p.metodo)
         assertEquals("/api/v1/auth/register", p.ruta)
-        // Contrato exacto: SÓLO fullName, email y password; sin teléfono ni extras.
+        // Contrato: fullName, email, password y phone (E.164); sin extras.
         assertEquals(
-            """{"fullName":"Mateo Alarcón","email":"alumno@uttt.edu.mx","password":"claveSegura123"}""",
+            """{"fullName":"Mateo Alarcón","email":"alumno@uttt.edu.mx","password":"claveSegura123","phone":"+525512345678"}""",
             p.cuerpo
         )
-        assertFalse(p.cuerpo.contains("phone"))
         assertFalse(p.cuerpo.contains("confirmPassword"))
         assertFalse(p.cuerpo.contains("role"))
         // Sin sesión: el registro NO debe crear token.
@@ -156,14 +156,16 @@ class AuthApiIntegrationTest {
         val resultado = repositorio().registrarCuenta(
             "Aleks Andrew Garcia Granados",
             "aleks@uttt.edu.mx",
-            "claveSegura123"
+            "claveSegura123",
+            telefono = "5512345678"
         )
 
         assertTrue(resultado is com.uttt.enverdelivery.app.data.ResultadoAutenticacion.Exito)
         assertEquals(
             com.uttt.enverdelivery.app.data.session.Identidad(
                 "Aleks Andrew Garcia Granados",
-                "aleks@uttt.edu.mx"
+                "aleks@uttt.edu.mx",
+                id = "c7b3d1e2"
             ),
             sesion.identidad()
         )
@@ -177,14 +179,16 @@ class AuthApiIntegrationTest {
         val resultado = repositorio().registrarCuenta(
             "Aleks Andrew Garcia Granados",
             "aleks@uttt.edu.mx",
-            "claveSegura123"
+            "claveSegura123",
+            telefono = "5512345678"
         )
 
         assertTrue(resultado is com.uttt.enverdelivery.app.data.ResultadoAutenticacion.Exito)
         assertEquals(
             com.uttt.enverdelivery.app.data.session.Identidad(
                 "Aleks Andrew Garcia Granados",
-                "aleks@uttt.edu.mx"
+                "aleks@uttt.edu.mx",
+                id = ""
             ),
             sesion.identidad()
         )
@@ -196,7 +200,8 @@ class AuthApiIntegrationTest {
         val resultado = repositorio().registrarCuenta(
             "Mateo Alarcón",
             "alumno@gmail.com",
-            "claveSegura123"
+            "claveSegura123",
+            telefono = "5512345678"
         )
 
         assertTrue(resultado is com.uttt.enverdelivery.app.data.ResultadoAutenticacion.Error)
@@ -212,7 +217,8 @@ class AuthApiIntegrationTest {
         val resultado = repositorio().registrarCuenta(
             "Mateo Alarcón",
             "alumno@uttt.edu.mx",
-            "corta123"
+            "corta123",
+            telefono = "5512345678"
         )
 
         assertTrue(resultado is com.uttt.enverdelivery.app.data.ResultadoAutenticacion.Error)
@@ -230,7 +236,8 @@ class AuthApiIntegrationTest {
         val resultado = repositorio().registrarCuenta(
             "Mateo Alarcón",
             "alumno@uttt.edu.mx",
-            "claveSegura123"
+            "claveSegura123",
+            telefono = "5512345678"
         )
 
         assertTrue(resultado is com.uttt.enverdelivery.app.data.ResultadoAutenticacion.Error)
@@ -246,7 +253,8 @@ class AuthApiIntegrationTest {
         val resultado = repositorio().registrarCuenta(
             "Mateo Alarcón",
             "alumno@uttt.edu.mx",
-            "claveSegura123"
+            "claveSegura123",
+            telefono = "5512345678"
         )
 
         assertEquals(
@@ -265,11 +273,13 @@ class AuthApiIntegrationTest {
         val resultado = repositorio().registrarCuenta(
             "Mateo Alarcón",
             "alumno@uttt.edu.mx",
-            "claveSegura123"
+            "claveSegura123",
+            telefono = "5512345678"
         )
 
         assertEquals(
-            "El servidor no está disponible ahora mismo. Intenta más tarde.",
+            "No pudimos confirmar tu registro. Es posible que tu cuenta ya exista: " +
+                "intenta iniciar sesión antes de registrarte de nuevo.",
             (resultado as com.uttt.enverdelivery.app.data.ResultadoAutenticacion.Error).mensaje
         )
         // Diagnóstico: deja constancia del código HTTP real recibido.
@@ -289,7 +299,8 @@ class AuthApiIntegrationTest {
         val resultado = repositorio().registrarCuenta(
             "Mateo Alarcón",
             "alumno@uttt.edu.mx",
-            "claveSegura123"
+            "claveSegura123",
+            telefono = "5512345678"
         )
 
         assertEquals(
@@ -303,6 +314,27 @@ class AuthApiIntegrationTest {
     // ================================================================
     // LOGIN: POST /api/v1/auth/login
     // ================================================================
+
+    @Test
+    fun login_200_con_perfil_503_conserva_la_sesion_sin_inventar_identidad_y_401_la_cierra() = runBlocking {
+        fun repoConPerfil(resultado: com.uttt.enverdelivery.app.data.remote.UsersApi.ResultadoPerfil) =
+            com.uttt.enverdelivery.app.data.AuthRepositoryApi(apiLocal(), sesion, leerPerfil = { resultado })
+        fun error(status: Int) = com.uttt.enverdelivery.app.data.remote.UsersApi.ResultadoPerfil.Error(
+            com.uttt.enverdelivery.app.data.remote.ProblemaHttp(
+                com.uttt.enverdelivery.app.data.remote.TipoProblema.INDISPONIBLE, status, "temporarily_unavailable", null
+            )
+        )
+        respuestaDelServidor = Respuesta(200, """{"accessToken":"jwt.test.123","tokenType":"Bearer","expiresIn":900}""")
+        // 503 al leer el perfil: la sesión sigue vigente y no se fabrica nombre ni id.
+        val conServicioCaido = repoConPerfil(error(503)).iniciarSesion("alumno@uttt.edu.mx", "claveSegura123")
+        assertTrue(conServicioCaido is com.uttt.enverdelivery.app.data.ResultadoAutenticacion.Exito)
+        assertTrue(sesion.haySesion())
+        assertNull(sesion.identidad()?.id?.takeIf { it.isNotEmpty() })
+        // 401 al leer el perfil: sí cierra la sesión recién creada.
+        val rechazado = repoConPerfil(error(401)).iniciarSesion("alumno@uttt.edu.mx", "claveSegura123")
+        assertTrue(rechazado is com.uttt.enverdelivery.app.data.ResultadoAutenticacion.Error)
+        assertFalse(sesion.haySesion())
+    }
 
     @Test
     fun login_200_guarda_token_con_expiracion_de_900s() {
@@ -535,7 +567,8 @@ class AuthApiIntegrationTest {
         val resultado = repositorio().registrarCuenta(
             "Mateo Alarcón",
             "alumno@uttt.edu.mx",
-            "claveSegura123"
+            "claveSegura123",
+            telefono = "5512345678"
         )
 
         assertTrue(resultado is com.uttt.enverdelivery.app.data.ResultadoAutenticacion.Error)

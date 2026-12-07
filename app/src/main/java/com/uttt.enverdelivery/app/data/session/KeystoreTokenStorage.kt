@@ -61,10 +61,10 @@ class KeystoreTokenStorage(context: Context) : TokenStorage {
         clearIdentity()
     }
 
-    override fun saveIdentity(fullName: String, email: String) {
-        // Un sólo blob cifrado: "fullName\nemail" (el email validado no contiene
-        // saltos de línea; se parsea desde el último '\n' por si acaso).
-        val (iv, datos) = encrypt("$fullName\n$email")
+    override fun saveIdentity(fullName: String, email: String, id: String) {
+        // Un sólo blob cifrado: "id\nfullName\nemail" (email validado sin
+        // saltos de línea; id UUID del registro, vacío si no se confirmó).
+        val (iv, datos) = encrypt("$id\n$fullName\n$email")
         prefs.edit()
             .putString(KEY_IDENTITY, datos)
             .putString(KEY_IDENTITY_IV, iv)
@@ -76,14 +76,24 @@ class KeystoreTokenStorage(context: Context) : TokenStorage {
         val ivB64 = prefs.getString(KEY_IDENTITY_IV, null) ?: run { clearIdentity(); return null }
         return try {
             val plano = decrypt(ivB64, datos)
-            if (!plano.contains('\n')) {
-                clearIdentity()
-                null
-            } else {
-                Identidad(
-                    fullName = plano.substringBeforeLast('\n'),
-                    email = plano.substringAfterLast('\n')
+            val lineas = plano.split('\n')
+            when (lineas.size) {
+                // Formato anterior (sin id): fullName\nemail
+                2 -> Identidad(
+                    fullName = lineas[0],
+                    email = lineas[1],
+                    id = ""
                 )
+                // Formato actual: id\nfullName\nemail
+                3 -> Identidad(
+                    fullName = lineas[1],
+                    email = lineas[2],
+                    id = lineas[0]
+                )
+                else -> {
+                    clearIdentity()
+                    null
+                }
             }
         } catch (_: Exception) {
             clearIdentity()

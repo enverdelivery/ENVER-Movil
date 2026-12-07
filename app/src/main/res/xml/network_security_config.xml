@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Configuración de seguridad de red de ENVER (FT-09 T-B1).
+   - cleartext DENEGADO por plataforma (refuerza el require HTTPS del código).
+   - Certificate pinning NO implementado deliberadamente: requiere estrategia
+     de rotación de certificados, recuperación ante fallo (failover) y operación
+     aprobadas (FT-09 spec §4 / audit). Sin pinning mal configurado se rompe
+     la app ante rotación de certificado de CloudFront.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

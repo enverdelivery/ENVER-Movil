@@ -1,5 +1,6 @@
 package com.uttt.enverdelivery.app
 
+import com.uttt.enverdelivery.app.security.SecurityTestSupport
 import com.uttt.enverdelivery.app.ui.screens.auth.ValidacionEntrada
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,6 +25,21 @@ class ValidacionEntradaTest {
     }
 
     // --- Teléfono (regla de interfaz vigente: exactamente 10 dígitos) ---
+    @Test
+    fun el_registro_marca_el_telefono_como_obligatorio_y_no_acepta_vacio() {
+        val pantalla = java.io.File(
+            SecurityTestSupport.srcMain,
+            "java/com/uttt.enverdelivery/app/ui/screens/auth/RegisterScreen.kt"
+        ).readText()
+        assertTrue("Teléfono móvil (obligatorio)" in pantalla)
+        assertFalse("Teléfono móvil (opcional)" in pantalla)
+        assertFalse("o déjalo vacío" in pantalla)
+        assertTrue("phone.isBlank() ->" in pantalla)
+        assertFalse("ifBlank { null }" in pantalla)
+        assertFalse(ValidacionEntrada.esTelefonoValido("   "))
+        assertFalse(ValidacionEntrada.esTelefonoValido("\t"))
+    }
+
     @Test
     fun telefono_valido_acepta_10_digitos_con_separadores() {
         assertTrue(ValidacionEntrada.esTelefonoValido("5512345678"))

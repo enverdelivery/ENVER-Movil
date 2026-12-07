@@ -297,7 +297,7 @@ fun RegisterScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "WhatsApp / Teléfono móvil (opcional)",
+                            text = "WhatsApp / Teléfono móvil (obligatorio)",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
                             color = Color(0xFF1E293B)
@@ -536,13 +536,18 @@ fun RegisterScreen(
                         mensajeEstado = when {
                             !ValidacionEntrada.noVacio(fullName) ->
                                 "Escribe tu nombre completo."
+                            com.uttt.enverdelivery.app.data.moderacion.ModeracionTexto.error(fullName) != null ->
+                                com.uttt.enverdelivery.app.data.moderacion.ModeracionTexto.MENSAJE
                             !ValidacionEntrada.esEmailValido(email) ->
                                 "Escribe un correo electrónico válido."
                             !ValidacionEntrada.esEmailInstitucional(email) ->
                                 "El correo debe terminar en @uttt.edu.mx."
-                            // Teléfono OPCIONAL: sólo se valida si se capturó.
-                            phone.isNotBlank() && !ValidacionEntrada.esTelefonoValido(phone) ->
-                                "Escribe un teléfono de 10 dígitos o déjalo vacío."
+                            // Teléfono OBLIGATORIO (decisión de producto de Android; el
+                            // backend lo admite como opcional, pero el alta de repartidor lo exige).
+                            phone.isBlank() ->
+                                "El teléfono es obligatorio para crear tu cuenta."
+                            !ValidacionEntrada.esTelefonoValido(phone) ->
+                                "Escribe un teléfono de 10 dígitos."
                             !ValidacionEntrada.esPasswordSegura(password) ->
                                 "La contraseña debe tener al menos 12 caracteres."
                             !termsAccepted ->
@@ -551,14 +556,14 @@ fun RegisterScreen(
                         }
                         if (mensajeEstado.isEmpty()) {
                             // Registro real contra POST /api/v1/auth/register.
-                            // El teléfono NO se envía: el contrato del backend
-                            // sólo admite fullName, email y password.
+                            // El teléfono ya se validó arriba y se envía en E.164.
                             cargando = true
                             scope.launch {
                                 val resultado = authRepository.registrarCuenta(
                                     fullName.trim(),
                                     email.trim(),
-                                    password
+                                    password,
+                                    telefono = phone.trim()
                                 )
                                 cargando = false
                                 if (resultado is ResultadoAutenticacion.Error) {

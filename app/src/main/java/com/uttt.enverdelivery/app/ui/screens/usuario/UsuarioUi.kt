@@ -74,8 +74,6 @@ object ValoresPerfil {
 
     // Nivel inicial del rescatista (chip del perfil y badge del Home conservan
     // su puntuación original: "·" y "-").
-    const val NIVEL = "Nivel 1 · Rescatista"
-    const val NIVEL_HOME = "Nivel 1 - Rescatista"
 
     const val CAMPUS = "Campus Central Tula-Tepeji"
 

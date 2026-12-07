@@ -4,6 +4,7 @@ import com.uttt.enverdelivery.app.data.session.Identidad
 import com.uttt.enverdelivery.app.data.session.Session
 import com.uttt.enverdelivery.app.data.session.SessionManager
 import com.uttt.enverdelivery.app.data.session.TokenStorage
+import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,8 +33,8 @@ class SessionManagerTest {
             identidad = null
             limpiezas++
         }
-        override fun saveIdentity(fullName: String, email: String) {
-            identidad = Identidad(fullName, email)
+        override fun saveIdentity(fullName: String, email: String, id: String) {
+            identidad = Identidad(fullName, email, id)
         }
         override fun loadIdentity(): Identidad? = identidad
         override fun clearIdentity() {
@@ -140,6 +141,21 @@ class SessionManagerTest {
     }
 
     @Test
+    fun guardar_identidad_conserva_uuid_de_registro() {
+        val almacen = AlmacenFalso()
+        val manager = SessionManager(almacen) { 0L }
+        val uuid = "550e8400-e29b-41d4-a716-446655440000"
+
+        manager.guardarIdentidadDeRegistro("Ana López", "ana@uttt.edu.mx", id = uuid)
+
+        assertEquals(
+            Identidad("Ana López", "ana@uttt.edu.mx", id = uuid),
+            manager.identidad()
+        )
+        assertEquals(uuid, manager.identidad()?.id)
+    }
+
+    @Test
     fun cerrar_sesion_local_limpia_identidad_también() {
         val almacen = AlmacenFalso()
         val manager = SessionManager(almacen) { 0L }
@@ -234,5 +250,135 @@ class SessionManagerTest {
 
         assertEquals(Identidad("Aleks", "aleks@uttt.edu.mx"), trasReinicio.identidad())
         assertEquals("jwt.abc", trasReinicio.tokenActual())
+    }
+
+    @Test
+    fun hidratar_desde_perfil_completa_nombre_tras_relogin() {
+        val almacen = AlmacenFalso()
+        val manager = SessionManager(almacen) { 0L }
+        val contexto = manager.guardarSesionDeLogin("jwt.abc", 900, "ana@uttt.edu.mx")!!
+
+        val ok = manager.hidratarDesdePerfil(
+            contexto,
+            fullName = "Ana López",
+            email = "ana@uttt.edu.mx",
+            id = "550e8400-e29b-41d4-a716-446655440000"
+        )
+
+        assertTrue(ok)
+        assertEquals(
+            Identidad("Ana López", "ana@uttt.edu.mx", "550e8400-e29b-41d4-a716-446655440000"),
+            manager.identidad()
+        )
+    }
+
+    @Test
+    fun hidratar_desde_perfil_no_mezcla_cuentas_distintas() {
+        val almacen = AlmacenFalso()
+        val manager = SessionManager(almacen) { 0L }
+        manager.guardarIdentidadDeRegistro("Aleks", "aleks@uttt.edu.mx")
+        val contexto = manager.guardarSesionDeLogin("jwt.abc", 900, "otro@uttt.edu.mx")!!
+        // Identidad ya se descartó por correo distinto en el login.
+        manager.guardarIdentidadDeRegistro("Otro", "otro@uttt.edu.mx")
+
+        val ok = manager.hidratarDesdePerfil(
+            contexto,
+            fullName = "Ana López",
+            email = "ana@uttt.edu.mx", // perfil de otra cuenta
+            id = "550e8400-e29b-41d4-a716-446655440000"
+        )
+
+        assertFalse("no debe hidratar identidad de otra cuenta", ok)
+        assertEquals(
+            Identidad("Otro", "otro@uttt.edu.mx"),
+            manager.identidad()
+        )
+    }
+
+    @Test
+    fun hidratar_desde_perfil_sin_sesion_no_deja_identidad_huerfana() {
+        val almacen = AlmacenFalso()
+        val manager = SessionManager(almacen) { 0L }
+        manager.guardarSesion("fixture-a", 900)
+        val contexto = manager.capturarOperacion()!!
+        manager.cerrarSesionLocal()
+
+        val ok = manager.hidratarDesdePerfil(
+            contexto,
+            fullName = "Ana López",
+            email = "ana@uttt.edu.mx",
+            id = "550e8400-e29b-41d4-a716-446655440000"
+        )
+
+        assertFalse(ok)
+        assertNull(manager.identidad())
+        assertNull(manager.tokenActual())
+    }
+
+    @Test
+    fun hidratar_desde_perfil_ignora_nombre_vacio() {
+        val almacen = AlmacenFalso()
+        val manager = SessionManager(almacen) { 0L }
+        val contexto = manager.guardarSesionDeLogin("jwt.abc", 900, "ana@uttt.edu.mx")!!
+
+        val ok = manager.hidratarDesdePerfil(
+            contexto,
+            fullName = "   ",
+            email = "ana@uttt.edu.mx",
+            id = "550e8400-e29b-41d4-a716-446655440000"
+        )
+
+        assertFalse(ok)
+        assertEquals(Identidad("", "ana@uttt.edu.mx"), manager.identidad())
+    }
+
+    @Test
+    fun uuid_local_no_acredita_perfil_y_uuid_autenticado_no_se_puede_sustituir() {
+        val manager = SessionManager(AlmacenFalso()) { 0L }
+        val id = "550e8400-e29b-41d4-a716-446655440000"
+        manager.guardarIdentidadDeRegistro("Persona A", "a@uttt.edu.mx", id)
+        val contexto = manager.guardarSesionDeLogin("fixture-a", 900, "a@uttt.edu.mx")!!
+        assertNull(contexto.perfilId)
+        assertNull(manager.capturarOperacion(requierePerfil = true))
+        for (invalido in listOf(null, "1-1-1-1-1", "00000000-0000-0000-0000-000000000000")) {
+            assertNull(manager.vincularPerfilAutenticado(contexto, invalido))
+        }
+        val verificado = manager.vincularPerfilAutenticado(contexto, id)!!
+        assertEquals(UUID.fromString(id), verificado.perfilId)
+        assertTrue(manager.esVigente(verificado))
+        assertEquals(verificado.perfilId, manager.capturarOperacion(requierePerfil = true)?.perfilId)
+        assertNull(manager.vincularPerfilAutenticado(contexto, "550e8400-e29b-41d4-a716-446655440001"))
+        assertFalse(verificado.toString().contains(id))
+        assertFalse(verificado.toString().contains("fixture-a"))
+    }
+
+    @Test
+    fun relogin_misma_cuenta_y_mismo_token_invalida_contexto_anterior() {
+        val manager = SessionManager(AlmacenFalso()) { 0L }
+        val id = "550e8400-e29b-41d4-a716-446655440000"
+        val anterior = manager.guardarSesionDeLogin("fixture-a", 900, "a@uttt.edu.mx")!!
+        val nuevo = manager.guardarSesionDeLogin("fixture-a", 900, "a@uttt.edu.mx")!!
+        assertNull(manager.despacharSiVigente(anterior) { error("no debe despachar") })
+        assertFalse(manager.hidratarDesdePerfil(anterior, "Dato anterior", "a@uttt.edu.mx", id))
+        assertFalse(manager.invalidarPorHttp(anterior, 401))
+        assertFalse(manager.cerrarSesionLocal(anterior))
+        assertEquals("fixture-a", manager.despacharSiVigente(nuevo) { it })
+        assertTrue(manager.hidratarDesdePerfil(nuevo, "Persona A", "a@uttt.edu.mx", id))
+    }
+
+    @Test
+    fun al_expirar_se_descarta_resultado_sin_borrar_identidad_ni_usar_token() {
+        var ahora = 0L
+        val almacen = AlmacenFalso()
+        val manager = SessionManager(almacen) { ahora }
+        val contexto = manager.guardarSesionDeLogin("fixture-a", 1, "a@uttt.edu.mx")!!
+        assertEquals("fixture-a", manager.despacharSiVigente(contexto) { it })
+        ahora = 1_000L
+        assertFalse(manager.aplicarSiVigente(contexto) { error("no debe aplicar") })
+        assertNull(manager.despacharSiVigente(contexto) { error("no debe despachar") })
+        assertFalse(manager.invalidarPorHttp(contexto, 401))
+        assertEquals(1, almacen.limpiezasSesion)
+        assertEquals(0, almacen.limpiezas)
+        assertEquals(Identidad("", "a@uttt.edu.mx"), manager.identidad())
     }
 }

@@ -13,6 +13,11 @@
 | `FT-01..FT-03/` | Features concretos (spec/plan/tasks + evidencia por tarea) | FT-01 y FT-02 han sido implementados y verificados; FT-03 ha sido implementado |
 | `FT-04..FT-05/` | Pedidos locales (demo) y Perfil | Implementados, fusionados a `main` (PR #4/#5, Nov 9) |
 | `FT-06-auth-preparacion/` | Validación Login/Registro, medidor dinámico, aviso de privacidad, `AuthRepository` honesto | Implementado en Checkpoint 4.7; pendiente PR; integración AWS real PENDIENTE de contrato |
+| `FT-07-integracion-api-v1/` | Integración selectiva de endpoints V1 (spec matriz 18 + plan + tasks) | Fase A/B aprobadas 2026-11-25; T1.1 POST /orders implementado; resto CAPEND/infra |
+| `FT-08-flujo-repartidor/` | Flujo repartidor: activación 212/207/208/214, home 213 demo, persistencia por cuenta, Perfil | Fase A/B autorizadas por producto 2026-11-28; **implementado en rama `feat/rescuer-profile-flow`** (gates 133/0, lint 0 err); sin commit/PR; Fase C CHECKLIST sin firmar |
+| `FT-09-seguridad-devsecops/` | Métrica OWASP con fórmula, NSC, suite pruebas seguridad, botón «Eliminar cuenta», Dependabot/CI, R8 evaluable | Fase A/B aprobadas 2026-11-29; **implementado en `feat/rescuer-profile-flow`** (gates 190/0, lint 0 err, cumplimiento 69,4 % §9 audit); sin commit/PR; Fase C CHECKLIST sin firmar |
+| `FT-10-flujo-pedido-solicitante/` | Flujo solicitante: publicación → espera → seguimiento → pago → llegada → recepción → calificación → reporte → cancelación | Fase A/B aprobadas 2026-11-30; **Bloques B1–B11 implementados** (dominio + repos + store + paso 4 + pantallas fidedignas a frames + mapas); gates 2026-12-01: 238/0, lint 0 err; Fase C CHECKLIST sin firmar |
+| `FT-11-flujo-repartidor-sync-devsecops/` | Flujo repartidor fidedigno (frames 111/113/134/215–228) + máquina de estados compartida entre roles + disponibilidad con notificaciones DEMO + DevSecOps verificable + matriz de evaluación | Encargo del propietario (autorización de producto); **Bloques B–G implementados** (dominio/repo/sync/pantallas/tests); gates 2026-12-03: 284/0, lint 0 err, instrumentadas 1/0 en SM-S926B; Fase C CHECKLIST sin firmar; matriz 26 preguntas pendiente de texto |
 
 ## Estructura por feature (vigente desde FT-02)
 
