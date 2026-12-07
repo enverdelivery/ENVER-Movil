@@ -18,10 +18,17 @@ import javax.crypto.spec.GCMParameterSpec
 //   junto con el cierre de sesión; la expiración del token NO la borra.
 // - Cualquier fallo de cifrado/descifrado limpia lo afectado (falla segura).
 // - Sin logs: no se imprime el token, la identidad ni sus derivados.
-class KeystoreTokenStorage(context: Context) : TokenStorage {
+// DevSecOps Fase 4 (2026-12-07): fileName y keyAlias son parámetros SOLO para que las
+// pruebas instrumentadas usen un archivo y una clave propios sin tocar la sesión real
+// del dispositivo. La app usa siempre los valores por defecto (comportamiento idéntico).
+class KeystoreTokenStorage(
+    context: Context,
+    private val fileName: String = FILE_NAME,
+    private val keyAlias: String = KEY_ALIAS
+) : TokenStorage {
 
     private val prefs = context.applicationContext
-        .getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        .getSharedPreferences(fileName, Context.MODE_PRIVATE)
 
     override fun save(session: Session) {
         val (iv, datos) = encrypt(session.accessToken)
@@ -126,12 +133,12 @@ class KeystoreTokenStorage(context: Context) : TokenStorage {
 
     private fun obtainOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val existing = keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
+        val existing = keyStore.getEntry(keyAlias, null) as? KeyStore.SecretKeyEntry
         if (existing != null) return existing.secretKey
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         generator.init(
             KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
+                keyAlias,
                 KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
             )
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
