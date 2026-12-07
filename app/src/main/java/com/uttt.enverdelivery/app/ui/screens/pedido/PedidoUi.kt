@@ -143,12 +143,24 @@ internal fun inicialesRepartidor(nombre: String?): String {
     }
 }
 
+/**
+ * DevSecOps H22 (2026-12-07): el teléfono lo escribe OTRO usuario. Antes se pasaba la cadena
+ * original al marcador, de modo que «*21*666 12345678» (≥ 8 dígitos) precargaba un código
+ * MMI/USSD (p. ej. desvío de llamadas). Solo se conservan un «+» inicial y los dígitos.
+ * Devuelve null si no hay al menos 8 dígitos (misma regla que antes).
+ */
+internal fun numeroMarcable(telefono: String?): String? {
+    val limpio = telefono?.trim() ?: return null
+    val digitos = limpio.filter { it in '0'..'9' }
+    if (digitos.length < 8) return null
+    return if (limpio.startsWith("+")) "+$digitos" else digitos
+}
+
 /** Abre el marcador telefónico (ACTION_DIAL) solo con un número verificable. */
 internal fun llamarConMarcador(context: Context, telefono: String?) {
-    val digitos = telefono?.filter { it.isDigit() } ?: return
-    if (digitos.length < 8) return
+    val numero = numeroMarcable(telefono) ?: return
     try {
-        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$telefono")))
+        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", numero, null)))
     } catch (_: ActivityNotFoundException) {
         // Sin app de teléfono: no se inventa ningún mecanismo alternativo.
     }

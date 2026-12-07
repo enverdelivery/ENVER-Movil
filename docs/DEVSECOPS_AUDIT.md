@@ -640,3 +640,78 @@ Hasta cumplir 1-6, el control 11 se queda en nivel 2.
 Sin cambio en el porcentaje: **52,75/58 = 90,9 %**.
 - H21 y la CLABE refuerzan los controles 12 y 18, que ya estaban en su nivel.
 - Las decisiones sobre pinning (11) y FLAG_SECURE (21) quedan formalizadas, pero no se suben de nivel porque no hay implementación ni evidencia nueva.
+
+## 14. Cierre técnico autónomo (2026-12-07)
+
+Alcance: la app Android y su seguridad del lado del cliente. Sin preguntas a Backend, sin merge, sin publicaciones.
+
+### 14.1 Hallazgo nuevo H22 — inyección de códigos MMI/USSD en el marcador ✅ corregido (latente)
+
+- **Causa:** `llamarConMarcador` exigía ≥ 8 dígitos, pero pasaba al marcador la cadena **original** con `Uri.parse("tel:$telefono")`. El teléfono del repartidor lo escribe otro usuario en su perfil. Un valor como `*21*666 12345678` pasaba la validación y precargaba un código MMI/USSD (p. ej. desvío de llamadas); `#` truncaba el resto como fragmento. `ACTION_DIAL` no marca solo: hace falta que la víctima pulse «llamar». Severidad: **baja-media si fuera alcanzable** (CWE-20 / CWE-74).
+- **Alcance real hoy: latente.** La API actual no rellena `telefonoRepartidor` (solo lo hace `DemoPedidoRepository`), así que R8 elimina el marcador del APK release: en `dexdump` no hay `ACTION_DIAL`. Se corrige de forma preventiva para cuando el contrato incluya el teléfono.
+- **Corrección mínima:** `numeroMarcable()` conserva solo un `+` inicial y los dígitos, y construye la URI con `Uri.fromParts("tel", …)`. La regla de ≥ 8 dígitos no cambia. Un número legítimo como «+52 771 123 4567» llega al marcador como `+527711234567`, el mismo número sin espacios.
+- **Prueba:** `SecurityMarcadorTest` (3 pruebas). Comprueba números legítimos conservados, 7 cargas MMI/USSD neutralizadas y la regla de longitud intacta.
+
+### 14.2 Revisión de clases de vulnerabilidad Android (sin hallazgos adicionales)
+
+| Clase | Resultado |
+|---|---|
+| `PendingIntent` mutable / implícito | Ambos (`SolicitudNotifier`, `PushNotifier`) son **explícitos** a `MainActivity` e **inmutables** (`FLAG_IMMUTABLE`) |
+| WebView / `addJavascriptInterface` | No hay WebView |
+| Secretos / claves en código | No hay. Las URLs son todas HTTPS: CloudFront, OpenFreeMap (sin clave) y el aviso de privacidad |
+| Redirecciones con `Authorization` | `instanceFollowRedirects = false` en los tres clientes HTTP |
+| TLS personalizado (`TrustManager`, `HostnameVerifier`) | No hay; anclas de confianza solo del sistema |
+| Logs `Log.w/e` en código propio | Ninguno; `Log.d` solo vía `registroDiagnostico` (eliminado en release) |
+| Intents implícitos | Aviso de privacidad (URL constante, con selector) y marcador (H22, corregido) |
+| Lectura de cuerpos HTTP sin límite (`readBytes`) | **Riesgo residual bajo:** una respuesta enorme podría agotar memoria. Requiere un servidor comprometido o MITM, que TLS ya mitiga. No se cambia para no arriesgar regresiones de red |
+| Tapjacking | Residual bajo: Android 12+ bloquea toques a través de superposiciones no confiables. No se añade `filterTouchesWhenObscured`, que cambiaría el comportamiento |
+| StrandHogg (`taskAffinity`) | Residual bajo en Android 7-10 (minSdk 24); corregido por el sistema en Android 11+ |
+
+No se encontraron más vulnerabilidades demostrables en el alcance analizado. Esto **no** demuestra que no existan otras.
+
+### 14.3 Pruebas de regresión en el dispositivo (OPPO CPH2205, Android 13)
+
+`RegresionPantallasUiTest` (4 pruebas Compose, sin red ni cuentas):
+- El login valida en local (correo inválido, contraseña vacía) y no navega.
+- El registro muestra el paso 1 y el aviso de privacidad.
+- El pago sin CLABE no ofrece «Copiar CLABE», pero sí «Copiar concepto».
+- El pago con CLABE: copia, etiqueta «CLABE», marca sensible en API 33 y **restauración del portapapeles previo**.
+
+Suite instrumentada completa: **17/17** con el teléfono bloqueado (bloqueo seguro; no se introdujeron credenciales). Datos de la app intactos; APK de pruebas desinstalado; pantalla apagada de nuevo.
+
+La primera ejecución dio 2 fallos **de la prueba, no de la app**: había dos botones «Copiar». Se corrigió localizándolos por su descripción de accesibilidad («Copiar CLABE» / «Copiar concepto»), sin relajar aserciones.
+
+### 14.4 Verificación del APK release (dexdump sobre los `classes*.dex` extraídos)
+
+- 0 invocaciones `Log.d/v/i`. Hay 244 `Log.w/e`, todos de bibliotecas.
+- Solo conservan su nombre las 3 clases que exige el Manifest: `EnverApp`, `MainActivity` y `EnverFirebaseMessagingService`.
+- **La rama «Copiar CLABE» no existe en el release.** `ApiPedidoSolicitanteRepository.datosBancariosRepartidor()` devuelve `null` siempre, ya desde antes de esta auditoría (`b9c355d`): el contrato no incluye datos bancarios. R8 elimina la rama inalcanzable. Lo mismo ocurre con el marcador (H22). En release solo existe «Copiar concepto», que no se marca, como se decidió. Por eso la marca de la CLABE se verificó en debug: con `PortapapelesDispositivoTest` y la prueba Compose `pago_copia_la_clabe…` en el OPPO.
+- MobSF sobre este release: 52/100, mismos hallazgos que en §12.3 y ninguno nuevo.
+
+### 14.5 Workflow de release
+
+`release-build.yml` solo se ejecuta con `workflow_dispatch`, y GitHub solo permite lanzarlo manualmente si el workflow existe en la rama por defecto (`main`). **Se ejecutará después de una futura integración autorizada del PR #9.** Mientras tanto, en esta rama se ejecutaron las comprobaciones equivalentes:
+- `assembleRelease` con R8 (local y en cada CI).
+- SBOM con Syft (CycloneDX 1.6, 166 componentes).
+- Checksums.
+- MobSF sobre el APK release.
+
+### 14.6 Resultados finales (estado de la rama a 2026-12-07)
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas unitarias (JVM) | **682 ejecutadas · 682 aprobadas · 0 fallidas · 0 bloqueadas** (83 clases) |
+| — de ellas, suite de seguridad (`app/src/test/.../security`) | 83 en 14 clases, 0 fallos |
+| Pruebas instrumentadas (OPPO CPH2205, Android 13) | **17 ejecutadas · 17 aprobadas · 0 fallidas** (11 de seguridad, 5 de UI/regresión, 1 de contexto) |
+| `assembleDebug` / `assembleRelease` (R8) | ✅ / ✅ |
+| `lintDebug` | 0 errores · 56 avisos · 2 sugerencias (ninguno en archivos cambiados) |
+| Semgrep CE 1.140.0 (parámetros de CI) | 0 hallazgos (88 reglas, 165 archivos) |
+| CodeQL `security-extended` (GitHub) | 0 alertas abiertas, descartadas o corregidas; 120 reglas por análisis |
+| Gitleaks 8.30.1 (historial y árbol) | 0 secretos |
+| OSV-Scanner 2.3.0 | 165 paquetes, 0 vulnerabilidades |
+| actionlint 1.7.7 (3 workflows) | 0 errores |
+| MobSF (release) | 52/100; sin hallazgos atribuibles a ENVER (§12.3) |
+
+**Medición:** sin cambios de nivel en ningún control → **52,75/58 = 90,9 %**, con la misma tabla de §12.6.
+- H22 refuerza el control 17, que ya estaba en el nivel 4.
+- Las 4 pruebas nuevas de UI no suben el control 24 al nivel 4: los flujos de pedidos siguen sin cobertura en el dispositivo por falta de cuenta y por el Backend intermitente.

@@ -696,3 +696,16 @@ De `docs/ENVER_SDD_MIGRATION_PROPOSAL.md` §7. Criterios de salida verificables:
 - No aplicado por decisión: pinning, que requiere dominio propio, pin principal y de respaldo, rotación y recuperación (`DEVSECOPS_AUDIT` §13.3). FLAG_SECURE en el pago no se aplica para conservar las capturas como comprobante; las alternativas están en §13.4. minSdk 24 se mantiene.
 - Pendientes de Backend en §13.6: intermitencia 503, subida de fotos, FCM, moderación en servidor, Play Integrity, cuenta de QA y dominio propio. No se simulan resultados ni se cambian contratos.
 - Error a evitar: comprobar los saltos de línea con `tr -cd '\r' | wc -c`, no con `grep -c $'\r'` (dio un falso CRLF y estuve a punto de convertir `PagoScreen.kt`).
+
+## 15. Reanálisis de preguntas a Backend (2026-12-07)
+- `docs/RESPUESTAS_PREGUNTAS_BACKEND.md`: la mayoría de las preguntas las responde `ENVER_BACKEND_MOBILE_HANDOFF.md`. Quedan 12 abiertas.
+- Hallazgos: el solicitante solo cancela en Publicado y no hay cancelación del repartidor, así que la penalización de 10–20 nunca se dispara. `assigned-to-me` incluye terminales (confirma el defecto corregido). No existen refresh, push, ubicación, lectura de ratings ni nombre del rescatista. `rescuerLevel` existe sin semántica pública.
+- 503 del PUT de Media: hipótesis fundamentada de que falla la dependencia S3 en DEV (Media `NO_E2E_DEV_VERIFICADO`); falta el `traceId`.
+- Cambios recomendados (no aplicados): ocultar «Cancelar» fuera de Publicado y mostrar el 409; aclarar el texto de la penalización; excluir pedidos propios del feed del repartidor.
+
+## 17. Cierre técnico autónomo (2026-12-07)
+- H22 (latente) corregido: el marcador recibía el teléfono sin limpiar, lo que permitía precargar códigos MMI/USSD. Hoy es inalcanzable en release porque la API no envía el teléfono. `numeroMarcable()` + `SecurityMarcadorTest`.
+- Regresión de UI en el OPPO sin Backend: `RegresionPantallasUiTest` (login, registro, pago con y sin CLABE). Suite instrumentada 17/17 con el teléfono bloqueado.
+- Unitarias 682/0 (seguridad 83/0); Semgrep 0; CodeQL 0; Gitleaks 0; OSV 0; MobSF sin hallazgos de ENVER. 90,9 % sin cambios.
+- Errores a evitar: `dexdump` sobre el `.apk` falla en silencio y devuelve vacío (extraer antes los `classes*.dex`). En release, R8 elimina las ramas de CLABE y del marcador porque la API devuelve `null`: verificarlas en debug. Los botones «Copiar» se distinguen por su `contentDescription`.
+- `release-build.yml` solo se puede lanzar desde `main`: queda pendiente de la integración autorizada del PR #9.

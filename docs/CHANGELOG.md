@@ -1,5 +1,11 @@
 # ENVER — Changelog
 
+## DevSecOps — Cierre técnico (2026-12-07)
+
+- H22 (latente): el marcador solo recibe «+» y dígitos (`numeroMarcable`); se bloquea la inyección de códigos MMI/USSD.
+- Nuevas pruebas: `SecurityMarcadorTest` (3) y `RegresionPantallasUiTest` (4, en dispositivo).
+- Verificación completa: unitarias 682/0, instrumentadas 17/17, análisis estático, secretos y dependencias sin hallazgos (`docs/DEVSECOPS_AUDIT.md` §14).
+
 ## DevSecOps — Decisiones del propietario (2026-12-07)
 
 - H21: el token FCM queda excluido de los respaldos (`backup_rules.xml`, `data_extraction_rules.xml`); el resto de los datos se sigue respaldando.
