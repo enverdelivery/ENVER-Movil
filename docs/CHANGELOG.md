@@ -1,5 +1,13 @@
 # ENVER — Changelog
 
+## DevSecOps — Endurecimiento sin cambios funcionales (2026-12-07)
+
+- CI: Gitleaks, OSV-Scanner, Semgrep CE, CodeQL; actions fijadas por SHA; imágenes por digest; Dependabot con *cooldown*; bloqueo de dependencias (`app/gradle.lockfile`).
+- Release: R8 activado; `Log.d/v/i` eliminados; `release-build.yml` manual (APK sin firmar + SBOM + SHA-256, sin `mapping.txt`).
+- Seguridad: moderación de texto resistente a Unicode (H20); `distributionSha256Sum` en el wrapper.
+- Pruebas: +18 JVM (659 → 677) y +11 instrumentadas (Keystore, foto sin GPS, deep links) ejecutadas en un OPPO CPH2205.
+- Sin cambios de pantallas, navegación, contratos HTTP ni reglas de negocio. Detalle: `docs/DEVSECOPS_AUDIT.md` §11-§12.
+
 ## FT-13 — Alta de rescatista: finalizar el Paso 2 (2026-12-05)
 
 - A solicitud expresa del propietario en esta conversación, finalizar el Paso 2 es la acción de inscripción y sustituye el CTA separado «Enviar inscripción», sin añadir CTA ni pantalla de autorización. Se reutilizan «Completar tu perfil de repartidor» (con la validación existente) y «Omitir por ahora» (sin datos bancarios), sin modificar `RescuerBankScreen`, campos ni validaciones.

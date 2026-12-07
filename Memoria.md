@@ -683,3 +683,10 @@ De `docs/ENVER_SDD_MIGRATION_PROPOSAL.md` §7. Criterios de salida verificables:
 - Reputación: anillo = % de estrellas (promedio/5); progreso por puntos aparte. `rating` sigue null en el contrato.
 - Notificaciones: sin FCM funcional (sin `google-services.json` ni ruta de token); avisos locales ahora también en otras secciones en primer plano; sin push real no hay entrega en segundo plano.
 - Decisiones: no inventar endpoints; sin re-login silencioso; sin penalización de repartidor simulada. Detalle en `docs/AUDITORIA_FOTOS_MAPAS_REPUTACION.md` y `docs/AUDITORIA_NOTIFICACIONES.md`.
+
+## 15. Endurecimiento DevSecOps, fases 1-6 (2026-12-07)
+- Rama `chore/devsecops-hardening`, PR #9 **sin fusionar**. Detalle y medición en `docs/DEVSECOPS_AUDIT.md` §11-§12: 47,0 % → 90,9 % (28 controles ponderados por nivel de evidencia; margen estrecho).
+- Hecho: CI real (Gitleaks, OSV, Semgrep, CodeQL, lint, R8), actions fijadas por SHA, R8 + `Log.d` eliminado en release, H20 (evasión Unicode de la moderación) corregido, fuzzing de `JsonLite`, 11 pruebas instrumentadas en el OPPO, `release-build.yml` manual con SBOM, suma del wrapper, MobSF con triaje.
+- Decisiones: no activar pinning sin pin de respaldo ni política de rotación de CloudFront; no aplicar FLAG_SECURE ni cambiar respaldos sin decisión de producto (H21 abierto: `enver_fcm_token` sin excluir); firmar el release de prueba solo con la clave de **depuración** local; `mapping.txt` nunca se sube (repositorio público).
+- Errores a evitar: `git ls-remote` de una etiqueta anotada da el SHA del objeto etiqueta, no del commit (usar `^{}`). Semgrep identifica las reglas por su id completo del JSON. En el OPPO, `KEYCODE_BACK` en el login cierra la app y deja otra en primer plano: comprobar `mCurrentFocus` antes de tocar. `apksigner.bat` falla con espacios en la ruta: usar `java -jar lib/apksigner.jar`.
+- Pendiente: aceptación humana de riesgos (pinning, FLAG_SECURE, H21); pruebas de flujos con Backend estable y una cuenta de pruebas; ejecutar `release-build.yml` cuando esté en `main`.

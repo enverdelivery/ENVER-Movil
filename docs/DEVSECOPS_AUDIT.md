@@ -458,3 +458,116 @@ Línea base de ejecución (2026-12-07, `--rerun`): `assembleDebug` OK · `testDe
 - `ci.yml`: eliminada la clave duplicada `contents: read`; eliminado el paso SCA ficticio; corregidos comentarios con codificación dañada.
 - `.gitignore`: se ignoran las salidas temporales de la raíz (`/*.txt`, `/parse_xml.py`, `/org/`). No se borró ningún archivo.
 - Se trabaja en la rama `chore/devsecops-hardening`. **El versionado (commit/push) queda pendiente de autorización específica del propietario.**
+
+## 12. Auditoría 3ª — Fases 2-6 y medición final (2026-12-07)
+
+Rama `chore/devsecops-hardening`, PR #9 (https://github.com/enverdelivery/ENVER-Movil/pull/9). **No fusionado.** Misma metodología, controles y pesos de §11 (Σ = 58).
+
+### 12.1 Qué se hizo por fase
+
+| Fase | Cambio | Evidencia |
+|---|---|---|
+| 2 | CI real: Gitleaks (historial), OSV-Scanner (lockfile), Semgrep CE, CodeQL `security-extended`, lint, R8; actions fijadas por SHA; imágenes Docker fijadas por digest | CI run 47780413010 ✅ · CodeQL run 47780413205 ✅ (commit `3190658`) |
+| 2 | R8 en release + `Log.d/v/i` eliminados + enums persistidos conservados | `dexdump`: 0 invocaciones `Log.d/v/i` de ENVER; en el teléfono, 0 líneas `D/I/V Enver*` |
+| 3 | **H20 corregido**: moderación evadible con Unicode (ancho completo, alfanuméricos matemáticos, homoglifos cirílicos/griegos) → NFKC + tabla de homoglifos | `SecurityModeracionEvasionTest`: 3/5 fallaban antes, 5/5 después |
+| 3 | Robustez de `JsonLite`: 20 000 entradas aleatorias con semillas fijas, casos malformados, 20 000 niveles de anidamiento, inyección de claves | `SecurityJsonRobustezTest` 4/4; sin defectos |
+| 4 | 11 pruebas instrumentadas nuevas en el OPPO CPH2205 (Android 13): Keystore real, foto sin GPS/EXIF, deep links manipulados | 12/12 en el dispositivo (11 nuevas + 1 existente) |
+| 4 | `KeystoreTokenStorage(context, fileName, keyAlias)`: parámetros con los valores de siempre por defecto, solo para que las pruebas no toquen la sesión real | Suite JVM 677/0; la app usa los valores por defecto |
+| 4 | `release-build.yml` (solo `workflow_dispatch`): APK sin firmar + SBOM CycloneDX + SHA-256; **mapping.txt nunca se sube** (guardia que falla si aparece) | actionlint 0; Syft local: SBOM CycloneDX 1.6 con 166 componentes |
+| 4 | `distributionSha256Sum` en el wrapper (suma oficial de `gradle-9.4.1-bin.zip`); `gradle-wrapper.jar` verificado = oficial de Gradle 9.1.0 | services.gradle.org; la CI descarga y verifica la suma |
+| 4 | MobSF (local, Docker, solo 127.0.0.1) sobre los APK release y debug | §12.3 |
+
+### 12.2 Pruebas en el dispositivo físico (OPPO CPH2205, Android 13, API 33)
+
+| Prueba | Resultado |
+|---|---|
+| `adb devices` autorizado; la firma instalada coincide con la del keystore de depuración local | ✅ comprobado antes de instalar |
+| `connectedDebugAndroidTest` (12 pruebas) sin desinstalar (`leaveApksInstalledAfterRun`) | ✅ 12/12; datos de la app conservados |
+| Arranque debug / login con credenciales ficticias | ✅ sin cierres; 503 del Backend → «El servidor no está disponible…»; correo inválido → validación local |
+| Navegación login → registro → atrás | ✅ |
+| «¿Olvidaste tu contraseña?» | Sin acción **por diseño previo** (`AppNavHost.kt:69`, «futura pantalla»); no es regresión |
+| **Release R8** (firmado con la clave de **depuración** local, nunca una de producción): arranque en frío 770 ms; `run-as` rechazado (no depurable) | ✅ |
+| Release: login con credenciales ficticias → «Correo o contraseña incorrectos.» (HTTPS + deserialización de ProblemDetails tras R8) | ✅; 0 logs `D/I/V` de ENVER; ningún cierre |
+| Permisos runtime = declarados (cámara, ubicación, notificaciones); los de instalación son de nivel normal (red, Wi‑Fi, WAKE_LOCK, c2dm) | ✅ |
+| Restauración: build debug reinstalado con `-r`; datos intactos; APK del *test runner* desinstalado | ✅ |
+| Pedidos, activación de repartidor, mapa con datos, notificaciones push, subida de foto | **No ejecutado**: Backend `/api/v1/*` intermitente (503 `temporarily_unavailable` / 401) y sin cuenta de pruebas; no se crearon cuentas en el dominio real |
+
+Observación: el archivo de sesión real pasó de 943 a 281 bytes al abrir la app. **No lo causaron las pruebas** (usan archivo y alias propios): `SessionManager.sesionActual()` borra el token caducado (TTL 900 s) y conserva la identidad. Es el comportamiento esperado.
+
+### 12.3 MobSF (triaje)
+
+Puntuación del APK release sin firmar: **52/100**, 0 rastreadores. La puntuación penaliza aspectos del empaquetado y de bibliotecas. Atribución hecha con el APK debug, sin ofuscar:
+
+| Hallazgo | Origen | Decisión |
+|---|---|---|
+| Sin certificado de firma (alto) | APK release sin firmar a propósito | Firma de producción fuera del repositorio (Play App Signing) |
+| minSdk 24 (alto) | Decisión de producto | Subir minSdk excluye dispositivos; requiere decisión humana |
+| allowBackup=true (aviso) | Manifest | Mitigado: sesión y repartidor excluidos (`SecurityBackupTest`). Ver H21 |
+| Receptores exportados de Firebase/ProfileInstaller | Bibliotecas, protegidos por permisos de firma | Aceptado |
+| Random inseguro, SHA-1, SQL crudo, archivo temporal, almacenamiento externo, «hardcoded» | **Bibliotecas** (0 en código de ENVER) | Fuera del control de la app; vigilado por OSV/Dependabot |
+| «Secretos» (~200) | Símbolos C++ de MapLibre y alfabetos hexadecimales | Falsos positivos |
+| Divulgación de IP | `127.0.0.1` en la validación de loopback de pruebas | Falso positivo |
+| Portapapeles (`PagoScreen`, «Copiar CLABE») | Función del flujo de pago | Recomendado (no aplicado: cambia el comportamiento): `ClipDescription.EXTRA_IS_SENSITIVE` en API 33+ |
+| Logging (`AuthGraphKt`) | `registroDiagnostico` | Solo en debug; eliminado en release (verificado) |
+
+### 12.4 Hallazgos nuevos
+
+| ID | Severidad | Estado |
+|---|---|---|
+| H20 | Baja-media | **Corregido** (Fase 3) |
+| H21 | Baja | Abierto: `enver_fcm_token` (token FCM) no está excluido del respaldo. Al restaurarse en otro equipo quedaría un token obsoleto. Cambiar las reglas de respaldo requiere decisión (instrucción del propietario); propuesta: añadir `<exclude domain="sharedpref" path="enver_fcm_token.xml"/>` en ambos archivos + ampliar `SecurityBackupTest` |
+
+### 12.5 Decisiones documentadas sin aplicar
+
+- **Pinning (control 11)**: no se activa. CloudFront rota certificados de ACM sin aviso y no hay pin de respaldo, procedimiento de recuperación ni fecha de caducidad acordados con Backend. Un pin a ciegas puede dejar sin conexión a todos los usuarios. Propuesta: `<pin-set expiration>` con la clave pública de la **CA intermedia** de Amazon + un pin de respaldo de otra CA raíz de Amazon, tras confirmar con Backend el dominio propio y la política de rotación. Requiere aceptación formal humana del riesgo actual.
+- **FLAG_SECURE (control 21)**: no se aplica. Bloquear capturas en la CLABE y el pago cambia la experiencia (el usuario no podría compartir la captura del pago). Requiere decisión de producto.
+- **Integridad/root (control 22)**: Play Integrity necesita validación en servidor (Backend); una comprobación solo local es evadible. Pendiente de Backend.
+
+### 12.6 Medición final
+
+| # | Control | Peso | Nivel | Puntos | Evidencia |
+|---|---|---|---|---|---|
+| 1 | Código y pruebas versionados | 3 | 4 | 3,00 | Commits `b9c355d`…; la CI se ejecuta sobre ellos |
+| 2 | CI válida en PR | 3 | 4 | 3,00 | Run 47780413010 ✅ |
+| 3 | Detección de secretos | 2 | 4 | 2,00 | Gitleaks en la CI (historial completo) |
+| 4 | SAST | 3 | 4 | 3,00 | Semgrep + CodeQL en la CI |
+| 5 | SCA real | 3 | 4 | 3,00 | OSV-Scanner en la CI; canario validado |
+| 6 | Lint con umbral | 1 | 4 | 1,00 | `lintDebug` en la CI |
+| 7 | Pruebas unitarias/integración | 2 | 4 | 2,00 | 677/0 en local; suite en la CI |
+| 8 | Suite de seguridad | 2 | 4 | 2,00 | Paso dedicado en la CI |
+| 9 | Token cifrado | 3 | 4 | 3,00 | Keystore real en el dispositivo (6 pruebas) |
+| 10 | HTTPS + NSC | 3 | 4 | 3,00 | `SecurityBackupTest`/`SecurityRedTest` en la CI; HTTPS real en el teléfono |
+| 11 | Pinning o riesgo aceptado formalmente | 2 | 2 | 1,00 | Evaluación §12.5; falta aceptación humana |
+| 12 | Respaldos | 2 | 4 | 2,00 | `SecurityBackupTest` en la CI (ver nota) |
+| 13 | R8 | 2 | 4 | 2,00 | `assembleRelease` en la CI + release en el teléfono |
+| 14 | Logs | 2 | 4 | 2,00 | dexdump + logcat del release en el teléfono |
+| 15 | Sesión | 3 | 4 | 3,00 | `SessionManagerTest`/`SecuritySesionTest` en la CI |
+| 16 | Aislamiento (cliente) | 3 | 4 (E) | 3,00 | Pruebas en la CI; la autorización real depende de Backend |
+| 17 | Entradas y moderación | 2 | 4 | 2,00 | H20 + pruebas en la CI |
+| 18 | Imágenes | 2 | 3 (E) | 1,50 | Preparación verificada en el dispositivo; subida y recuperación dependen de Backend |
+| 19 | Componentes exportados | 2 | 4 | 2,00 | `SecurityExportadosTest` en la CI + deep links en el dispositivo |
+| 20 | Permisos | 2 | 3 | 1,50 | Estado verificado en el dispositivo; flujo de solicitud no automatizado |
+| 21 | FLAG_SECURE | 1 | 0 | 0 | Decisión de producto pendiente |
+| 22 | Integridad/root | 1 | 0 (E) | 0 | Pendiente de Backend |
+| 23 | MobSF | 1 | 3 | 0,75 | Ejecutado en local, con triaje |
+| 24 | UI instrumentada | 2 | 3 | 1,50 | Ejecutada en el dispositivo, pero solo 2 pruebas de UI: nivel 3 por cobertura insuficiente |
+| 25 | Integridad del wrapper/actions | 1 | 4 | 1,00 | SHA de actions + `distributionSha256Sum` (verificado por la CI al descargar) |
+| 26 | CD seguro | 1 | 2 | 0,50 | Workflow configurado; `workflow_dispatch` solo funciona desde `main`, sin ejecutar |
+| 27 | Eliminación de cuenta | 2 | 4 | 2,00 | `SecurityEliminarCuentaTest` en la CI |
+| 28 | Secretos fuera del repositorio | 2 | 4 | 2,00 | Gitleaks + `.gitignore` |
+| | **Total** | **58** | | **52,75** | **90,9 %** |
+
+**Inicial 27,25/58 = 47,0 % → final 52,75/58 = 90,9 %.** Margen estrecho sobre el 90 %: los controles 1-8, 17 y 25 valen el nivel 4 solo si la CI de los últimos commits termina en verde (comprobado en §12.7).
+
+**Nota sobre el control 12.** En §11.3 se puntuó con nivel 2 («sin verificar en el dispositivo»), pero `SecurityBackupTest` ya verificaba las exclusiones y su ejecución en la CI corresponde al nivel 4 según la escala §11.2. No es una mejora de esta auditoría, sino la corrección de una infravaloración. Sin ella, el resultado sería 51,75/58 = 89,2 %.
+
+Dependencias externas (E), fuera del porcentaje: autorización y aislamiento reales en el servidor, moderación de texto e imágenes en servidor, subida de fotos (503), push FCM, Play Integrity, pinning (requiere dominio y política de Backend), eliminación de cuenta en servidor.
+
+### 12.7 Resultado de la CI sobre los commits finales
+
+| Commit | Workflow | Resultado |
+|---|---|---|
+| `3190658` (Fase 2) | CI · CodeQL | ✅ success · ✅ success (runs 47780413010 / 47780413205) |
+| `2291bc5` (Fases 3-4) | CI · CodeQL | ✅ success · ✅ success (runs 47786152482 / 47786152495) |
+
+Con la CI en verde sobre `2291bc5` (incluidos H20, la suite de seguridad y la descarga de Gradle con `distributionSha256Sum`), se confirma la medición final de §12.6: **52,75/58 = 90,9 %**. PR #9 sin fusionar: la integración en `main` requiere revisión y aprobación humana.
